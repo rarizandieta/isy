@@ -2,11 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/profile_palettes.dart';
+import '../../data/buyer_controller.dart';
 import '../../data/chat_controller.dart';
 import '../../data/session_controller.dart';
 import '../../models/profile.dart';
 import '../../widgets/isy_logo.dart';
 import '../../widgets/profile_avatar.dart';
+import '../buyer/buyer_explore_screen.dart';
+import '../buyer/buyer_home_screen.dart';
+import '../buyer/carts_list_screen.dart';
+import '../buyer/notifications_screen.dart';
+import '../buyer/orders_list_screen.dart';
 import '../chat/conversations_screen.dart';
 import '../feed/dashboard_screen.dart';
 import '../feed/discover_screen.dart';
@@ -24,33 +30,66 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
-  static const _screens = [
-    DashboardScreen(),
-    DiscoverScreen(),
-    ConversationsScreen(),
-    AccountScreen(),
-  ];
-
-  Widget _title() {
-    switch (_index) {
-      case 0:
-        return const IsyLogo(fontSize: 24);
-      case 1:
-        return const Text('Explorar');
-      case 2:
-        return const Text('Mensajes');
-      default:
-        return const Text('Cuenta');
+  Widget _title(bool isBuyer) {
+    if (isBuyer) {
+      switch (_index) {
+        case 0:
+          return const IsyLogo(fontSize: 24);
+        case 1:
+          return const Text('Explorar');
+        case 2:
+          return const Text('Mis Carritos');
+        case 3:
+          return const Text('Mis Pedidos');
+        default:
+          return const Text('Cuenta');
+      }
+    } else {
+      switch (_index) {
+        case 0:
+          return const IsyLogo(fontSize: 24);
+        case 1:
+          return const Text('Explorar');
+        case 2:
+          return const Text('Mensajes');
+        default:
+          return const Text('Cuenta');
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
+    final buyer = context.watch<BuyerController>();
     final scheme = Theme.of(context).colorScheme;
-    final unread = context.watch<ChatController>().totalUnread;
+    final unreadChat = context.watch<ChatController>().totalUnread;
     final active = session.activeProfile;
-    final showFab = session.canPublish && (_index == 0 || _index == 1);
+    final isBuyer = active.type == ProfileType.buyer;
+
+    // Pantallas según perfil activo
+    final screens = isBuyer
+        ? [
+            BuyerHomeScreen(onOpenExplore: () => setState(() => _index = 1)),
+            const BuyerExploreScreen(showAppBar: false),
+            CartsListScreen(
+              showAppBar: false,
+              onGoToExplore: () => setState(() => _index = 0),
+            ),
+            const OrdersListScreen(showAppBar: false),
+            const AccountScreen(),
+          ]
+        : const [
+            DashboardScreen(),
+            DiscoverScreen(),
+            ConversationsScreen(),
+            AccountScreen(),
+          ];
+
+    final maxIndex = screens.length - 1;
+    final currentIndex = _index > maxIndex ? 0 : _index;
+
+    final showFab = session.canPublish && (currentIndex == 0 || currentIndex == 1);
 
     return Scaffold(
       appBar: AppBar(
@@ -59,15 +98,36 @@ class _HomeShellState extends State<HomeShell> {
         shadowColor: Colors.black.withValues(alpha: 0.4),
         elevation: 4,
         scrolledUnderElevation: 4,
-        title: _title(),
+        title: _title(isBuyer),
         actions: [
+          // Icono de Notificaciones
           IconButton(
             tooltip: 'Notificaciones',
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('No tienes notificaciones nuevas')),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => const NotificationsScreen(),
+                ),
+              );
+            },
+            icon: Badge(
+              isLabelVisible: buyer.unreadNotificationsCount > 0,
+              label: Text('${buyer.unreadNotificationsCount}'),
+              child: const Icon(Icons.notifications_none_rounded),
             ),
-            icon: const Icon(Icons.notifications_none_rounded),
           ),
+          // Icono de Carrito para Comprador
+          if (isBuyer)
+            IconButton(
+              tooltip: 'Carritos',
+              onPressed: () => setState(() => _index = 2),
+              icon: Badge(
+                isLabelVisible: buyer.totalCartItemsCount > 0,
+                label: Text('${buyer.totalCartItemsCount}'),
+                child: const Icon(Icons.shopping_bag_outlined),
+              ),
+            ),
           const SizedBox(width: 4),
         ],
         bottom: PreferredSize(
@@ -84,7 +144,7 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ),
       ),
-      body: IndexedStack(index: _index, children: _screens),
+      body: IndexedStack(index: currentIndex, children: screens),
       floatingActionButton: showFab
           ? FloatingActionButton.extended(
               onPressed: () => Navigator.push(
@@ -98,35 +158,73 @@ class _HomeShellState extends State<HomeShell> {
             )
           : null,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
+        selectedIndex: currentIndex,
         onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Inicio',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.search_outlined),
-            selectedIcon: Icon(Icons.search),
-            label: 'Explorar',
-          ),
-          NavigationDestination(
-            icon: unread > 0
-                ? Badge(
-                    label: Text('$unread'),
-                    child: const Icon(Icons.chat_bubble_outline),
-                  )
-                : const Icon(Icons.chat_bubble_outline),
-            selectedIcon: const Icon(Icons.chat_bubble),
-            label: 'Mensajes',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Cuenta',
-          ),
-        ],
+        destinations: isBuyer
+            ? [
+                const NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home),
+                  label: 'Inicio',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.search_outlined),
+                  selectedIcon: Icon(Icons.search),
+                  label: 'Explorar',
+                ),
+                NavigationDestination(
+                  icon: buyer.activeCartsCount > 0
+                      ? Badge(
+                          label: Text('${buyer.activeCartsCount}'),
+                          child: const Icon(Icons.shopping_bag_outlined),
+                        )
+                      : const Icon(Icons.shopping_bag_outlined),
+                  selectedIcon: const Icon(Icons.shopping_bag),
+                  label: 'Carritos',
+                ),
+                NavigationDestination(
+                  icon: buyer.activeOrders.isNotEmpty
+                      ? Badge(
+                          label: Text('${buyer.activeOrders.length}'),
+                          child: const Icon(Icons.receipt_long_outlined),
+                        )
+                      : const Icon(Icons.receipt_long_outlined),
+                  selectedIcon: const Icon(Icons.receipt_long),
+                  label: 'Pedidos',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.person_outline),
+                  selectedIcon: Icon(Icons.person),
+                  label: 'Cuenta',
+                ),
+              ]
+            : [
+                const NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home),
+                  label: 'Inicio',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.search_outlined),
+                  selectedIcon: Icon(Icons.search),
+                  label: 'Explorar',
+                ),
+                NavigationDestination(
+                  icon: unreadChat > 0
+                      ? Badge(
+                          label: Text('$unreadChat'),
+                          child: const Icon(Icons.chat_bubble_outline),
+                        )
+                      : const Icon(Icons.chat_bubble_outline),
+                  selectedIcon: const Icon(Icons.chat_bubble),
+                  label: 'Mensajes',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.person_outline),
+                  selectedIcon: Icon(Icons.person),
+                  label: 'Cuenta',
+                ),
+              ],
       ),
     );
   }

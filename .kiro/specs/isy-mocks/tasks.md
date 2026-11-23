@@ -106,3 +106,36 @@ requisitos que cubre. El objetivo es un prototipo que levante en Chrome (web) co
   - _Requisitos: todos_
 ```
 
+
+
+- [ ] 17. Módulo Comprador: Modelos y Enums de Shipping
+  - [ ] 17.1 Crear `buyer_address.dart` con tipos de dirección y georreferencia
+  - [ ] 17.2 Crear `cart.dart` con carritos independientes por tienda y cálculo de totales en GTQ
+  - [ ] 17.3 Crear `order.dart` con estados de orden, métodos de pago y snapshots de productos
+  - [ ] 17.4 Crear `buyer_notification.dart` para avisos de compra
+  - _Requisitos: R16, R19, R20, R21, R22_
+
+- [ ] 18. Estado global en memoria: `BuyerController`
+  - [ ] 18.1 Gestión de carritos por tienda (crear, actualizar cantidad, eliminar)
+  - [ ] 18.2 Gestión de direcciones (agregar, predeterminada, activa)
+  - [ ] 18.3 Gestión de órdenes (crear orden, simular avance de estados)
+  - [ ] 18.4 Datos seed en `mock_data.dart` para tiendas, productos, direcciones y órdenes
+  - _Requisitos: R16 a R23_
+
+- [ ] 19. Pantallas de Descubrimiento y Producto
+  - [ ] 19.1 `buyer_home_screen.dart` con header de ubicación, chips y carrusel de tiendas
+  - [ ] 19.2 `buyer_explore_screen.dart` con búsqueda y pestañas de Productos / Tiendas
+  - [ ] 19.3 `product_detail_screen.dart` con selector de cantidades y compra directa
+  - _Requisitos: R16, R17, R18_
+
+- [ ] 20. Pantallas de Carrito, Checkout y Direcciones
+  - [ ] 20.1 `carts_list_screen.dart` y `cart_detail_screen.dart`
+  - [ ] 20.2 `address_management_screen.dart` y `address_form_screen.dart`
+  - [ ] 20.3 `checkout_screen.dart` y `order_success_screen.dart`
+  - _Requisitos: R19, R20, R21_
+
+- [ ] 21. Pedidos, Rastrear y Notificaciones
+  - [ ] 21.1 `orders_list_screen.dart` (pestañas Activos/Completados/Cancelados)
+  - [ ] 21.2 `order_detail_screen.dart` con timeline visual de estados
+  - [ ] 21.3 `notifications_screen.dart` y conexión a la barra de navegación de `home_shell.dart`
+  - _Requisitos: R22, R23_
