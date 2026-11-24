@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'core/routing/routes.dart';
 import 'core/theme/app_theme.dart';
+import 'data/buyer_controller.dart';
 import 'data/chat_controller.dart';
 import 'data/feed_controller.dart';
 import 'data/mini_store_controller.dart';
@@ -22,6 +23,7 @@ class IsyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => ChatController()),
         ChangeNotifierProvider(create: (_) => MiniStoreController()),
         ChangeNotifierProvider(create: (_) => ServiceController()),
+        ChangeNotifierProvider(create: (_) => BuyerController()),
       ],
       child: Consumer<SessionController>(
         builder: (context, session, _) {

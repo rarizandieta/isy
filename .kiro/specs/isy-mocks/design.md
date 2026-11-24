@@ -923,3 +923,27 @@ Solicitudes recibidas        Detalle
 | R21 Gestión | `service_requests_screen.dart`, `service_request_detail_screen.dart` |
 | R22 Seguimiento | idem (rol cliente) + `ChatController` para contactar |
 | R23 Navegación | `account_screen.dart`, `store_profile_screen.dart` |
+
+## 13. Módulo Comprador (Buyer Module & Shipping)
+
+### 13.1 Visión General y Flujo Principal
+El módulo comprador habilita una experiencia de compra fluida orientada a minimizar el número de toques (similar a Uber Eats / Rappi / Amazon):
+1. **Ubicación activa:** El usuario confirma o cambia su dirección activa desde la barra superior.
+2. **Descubrimiento y Filtros:** Búsqueda en vivo (productos, tiendas, categorías, tags) y filtros rápidos (cercanos, abiertos, destacados, métodos de entrega).
+3. **Carritos independientes por tienda:** Agregar un producto crea o actualiza un carrito exclusivo para esa tienda (`store_id`), preservando precios en GTQ.
+4. **Checkout simplificado:** Selección de dirección de entrega, tipo de entrega (recoger, local, envío), método de pago (efectivo, transferencia con comprobante, tarjeta), y confirmación de pedido con número único.
+5. **Rastrear y Estados:** Línea de tiempo interactiva de 9+ estados de orden y notificaciones de compra.
+
+### 13.2 Estructura de Pantallas (en `lib/screens/buyer/`)
+- `buyer_home_screen.dart`: Descubrimiento, tiendas cercanas, productos destacados y filtros rápidos.
+- `buyer_explore_screen.dart`: Búsqueda avanzada con pestañas (Productos y Tiendas) y filtros de distancia, categorías y entrega.
+- `product_detail_screen.dart`: Detalle de producto, galería, disponibilidad, controles de cantidad, agregar y comprar ahora.
+- `carts_list_screen.dart`: Listado de carritos activos por tienda con subtotales y accesos directos.
+- `cart_detail_screen.dart`: Modificación de cantidades, cálculo de envío, notas y botón de checkout.
+- `address_management_screen.dart`: Libreta de direcciones con dirección activa/predeterminada.
+- `address_form_screen.dart`: Creación/edición de dirección con coordenadas, mapa y datos de contacto.
+- `checkout_screen.dart`: Consolidación de compra, cálculo final y confirmación.
+- `order_success_screen.dart`: Pantalla de éxito con acceso a rastreo y home.
+- `orders_list_screen.dart`: Historial de pedidos clasificados en Activos, Completados y Cancelados.
+- `order_detail_screen.dart`: Resumen completo de orden con línea de tiempo interactiva de estados.
+- `notifications_screen.dart`: Registro de eventos de compra y entregas.

@@ -518,3 +518,163 @@ Lo anterior es el diseño derivado de los mocks. La implementación está en `ba
 
 Las plantillas (Belleza, Plomería, Impresiones, Jardinería, Carwash, En blanco) viven **en código**
 (`src/catalog/service-templates.ts`), no en la base: no necesitan migración.
+
+
+---
+
+## Módulo 4 — Módulo Comprador, Checkout y Envíos (`shipping-service`)
+
+Documentación del diseño relacional para el microservicio de **compras, carritos, direcciones, pagos y envíos (`shipping-service`)**, derivado de las pantallas del módulo comprador.
+
+### 4.1 Enumerados (shipping-service)
+
+- `address_type`: `'home'`, `'work'`, `'other'`
+- `cart_status`: `'active'`, `'checked_out'`, `'abandoned'`, `'expired'`
+- `fulfillment_type`: `'pickup'`, `'delivery'`, `'shipping'`
+- `order_status`: `'pending_payment'`, `'payment_submitted'`, `'payment_verified'`, `'confirmed'`, `'preparing'`, `'ready_for_pickup'`, `'out_for_delivery'`, `'shipped'`, `'delivered'`, `'cancelled'`, `'rejected'`, `'refunded'`
+- `payment_method`: `'cash'`, `'transfer'`, `'card'`
+- `payment_status`: `'pending'`, `'submitted'`, `'verified'`, `'rejected'`, `'refunded'`
+- `audit_action`: `'insert'`, `'update'`, `'delete'`, `'status_change'`
+
+### 4.2 Diagrama Entidad-Relación
+
+```mermaid
+erDiagram
+    users ||--o{ buyer_addresses      : "direcciones de entrega"
+    users ||--o{ carts                : "carritos activos"
+    users ||--o{ orders               : "pedidos realizados"
+    mini_stores ||--o{ carts          : "carrito por tienda"
+    mini_stores ||--o{ orders         : "pedidos recibidos"
+    buyer_addresses ||--o{ orders     : "dirección de entrega"
+    carts ||--o{ cart_items           : "ítems de carrito"
+    carts ||--o{ orders               : "origina pedido"
+    orders ||--o{ order_items         : "ítems ordenados"
+    orders ||--o{ order_payments      : "pagos y transacciones"
+    orders ||--o{ order_status_history: "historial de estados"
+
+    buyer_addresses {
+        bigint id PK
+        bigint user_id FK
+        varchar label
+        address_type address_type
+        varchar contact_name
+        varchar phone
+        varchar country
+        varchar state
+        varchar city
+        varchar zone
+        varchar address_line1
+        varchar address_line2
+        text reference
+        numeric latitude
+        numeric longitude
+        boolean is_default
+        boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at
+    }
+
+    carts {
+        bigint id PK
+        bigint user_id FK
+        bigint store_id FK
+        cart_status status
+        char currency_code
+        text notes
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at
+    }
+
+    cart_items {
+        bigint id PK
+        bigint cart_id FK
+        bigint product_id FK
+        int quantity
+        numeric unit_price
+        jsonb product_snapshot
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    orders {
+        bigint id PK
+        bigint user_id FK
+        bigint cart_id FK
+        bigint store_id FK
+        bigint address_id FK
+        varchar order_number UK
+        fulfillment_type fulfillment_type
+        char currency_code
+        numeric subtotal
+        numeric delivery_fee
+        numeric total
+        payment_method payment_method
+        order_status status
+        text notes
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    order_items {
+        bigint id PK
+        bigint order_id FK
+        bigint product_id FK
+        int quantity
+        numeric unit_price
+        numeric total_price
+        jsonb product_snapshot
+        timestamptz created_at
+    }
+
+    order_payments {
+        bigint id PK
+        bigint order_id FK
+        payment_method payment_method
+        numeric amount
+        payment_status status
+        varchar transaction_reference
+        text payment_proof_url
+        varchar gateway_name
+        varchar gateway_transaction_id
+        jsonb gateway_response
+        timestamptz processed_at
+        timestamptz created_at
+    }
+
+    order_status_history {
+        bigint id PK
+        bigint order_id FK
+        order_status previous_status
+        order_status new_status
+        bigint changed_by
+        text comment
+        timestamptz created_at
+    }
+
+    audit_logs {
+        bigint id PK
+        varchar entity_name
+        bigint entity_id
+        audit_action action
+        bigint actor_profile_id
+        varchar request_id
+        jsonb changes
+        jsonb metadata
+        timestamptz created_at
+    }
+```
+
+### 4.3 Tablas e Índices
+
+| Tabla | Propósito | Llaves Foráneas / Índices Clave |
+|---|---|---|
+| `buyer_addresses` | Libreta de direcciones del comprador con lat/lng y georreferencia | `user_id`, `(latitude, longitude)`, `is_default` |
+| `carts` | Carrito independiente por tienda en estado activo | `user_id`, `store_id`, `status` |
+| `cart_items` | Productos agregados con snapshot de catálogo al momento de compra | `cart_id` ON DELETE CASCADE, `product_id` |
+| `orders` | Orden maestra de compra con cálculo de subtotal, delivery y total en GTQ | `order_number` (UK), `user_id`, `store_id`, `address_id`, `status` |
+| `order_items` | Detalle inmutable de artículos comprados con precio histórico snapshot | `order_id` ON DELETE CASCADE, `product_id` |
+| `order_payments` | Registro de transacción, comprobante de pago o pasarela | `order_id`, `status`, `gateway_transaction_id` |
+| `order_status_history` | Trazabilidad temporal y timeline de estados del pedido | `order_id`, `created_at` |
+| `audit_logs` | Auditoría de acciones críticas e inyecciones de headers | `(entity_name, entity_id)`, `actor_profile_id`, `created_at` |

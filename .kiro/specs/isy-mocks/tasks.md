@@ -191,3 +191,34 @@ requisitos que cubre. El objetivo es un prototipo que levante en Chrome (web) co
   - [ ] 29.3 Hacer que `JwtAuthGuard` de identity consulte la blocklist (hallazgo de seguridad abierto)
   - [ ] 29.4 Tope de solicitudes abiertas por cliente y escaneo de adjuntos si se publica
 
+- [ ] 30. Módulo Comprador: Modelos y Enums de Shipping
+  - [ ] 30.1 Crear `buyer_address.dart` con tipos de dirección y georreferencia
+  - [ ] 30.2 Crear `cart.dart` con carritos independientes por tienda y cálculo de totales en GTQ
+  - [ ] 30.3 Crear `order.dart` con estados de orden, métodos de pago y snapshots de productos
+  - [ ] 30.4 Crear `buyer_notification.dart` para avisos de compra
+  - _Requisitos: R24, R27, R28, R29, R30_
+
+- [ ] 31. Estado global en memoria: `BuyerController`
+  - [ ] 31.1 Gestión de carritos por tienda (crear, actualizar cantidad, eliminar)
+  - [ ] 31.2 Gestión de direcciones (agregar, predeterminada, activa)
+  - [ ] 31.3 Gestión de órdenes (crear orden, simular avance de estados)
+  - [ ] 31.4 Datos seed en `mock_data.dart` para tiendas, productos, direcciones y órdenes
+  - _Requisitos: R24 a R31_
+
+- [ ] 32. Pantallas de Descubrimiento y Producto
+  - [ ] 32.1 `buyer_home_screen.dart` con header de ubicación, chips y carrusel de tiendas
+  - [ ] 32.2 `buyer_explore_screen.dart` con búsqueda y pestañas de Productos / Tiendas
+  - [ ] 32.3 `product_detail_screen.dart` con selector de cantidades y compra directa
+  - _Requisitos: R24, R25, R26_
+
+- [ ] 33. Pantallas de Carrito, Checkout y Direcciones
+  - [ ] 33.1 `carts_list_screen.dart` y `cart_detail_screen.dart`
+  - [ ] 33.2 `address_management_screen.dart` y `address_form_screen.dart`
+  - [ ] 33.3 `checkout_screen.dart` y `order_success_screen.dart`
+  - _Requisitos: R27, R28, R29_
+
+- [ ] 34. Pedidos, Rastrear y Notificaciones
+  - [ ] 34.1 `orders_list_screen.dart` (pestañas Activos/Completados/Cancelados)
+  - [ ] 34.2 `order_detail_screen.dart` con timeline visual de estados
+  - [ ] 34.3 `notifications_screen.dart` y conexión a la barra de navegación de `home_shell.dart`
+  - _Requisitos: R30, R31_

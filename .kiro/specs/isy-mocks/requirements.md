@@ -474,3 +474,101 @@ cotizaciones, para saber en qué va mi servicio.
 3. EL SISTEMA DEBERÁ mostrar "Mis solicitudes" en **Cuenta** para cualquier perfil.
 4. EL SISTEMA DEBERÁ aplicar el **tema azul** del perfil de servicios en el chrome de la app,
    y el **color de acento** de la página únicamente en su vitrina (portada, precios, botones).
+
+## Requisito 24 — Home de Comprador (Descubrimiento y Ubicación)
+
+**Historia de usuario:** Como comprador, quiero ver tiendas y productos cercanos según mi ubicación actual, para descubrir opciones de compra convenientes.
+
+**Criterios de aceptación:**
+1. EL SISTEMA DEBERÁ mostrar en la cabecera la ubicación activa seleccionada con selector rápido a "Mis Direcciones".
+2. EL SISTEMA DEBERÁ mostrar acceso directo a Notificaciones (con indicador de no leídos) y al Carrito de compras (con badge de cantidad de productos).
+3. EL SISTEMA DEBERÁ contar con una barra de búsqueda rápida que permita buscar por nombre de producto, descripción, nombre de tienda, etiquetas y categorías.
+4. EL SISTEMA DEBERÁ proveer filtros rápidos horizontales ("Cercanos", "Nuevos", "Destacados", "A domicilio", "Para recoger", "Envíos", "Abierto ahora").
+5. EL SISTEMA DEBERÁ listar tiendas cercanas en carrusel horizontal con foto, nombre, giro, distancia estimada, métodos de entrega y estado abierto/cerrado.
+6. EL SISTEMA DEBERÁ listar productos destacados con foto, precio en GTQ, precio de oferta, tienda emisora, botón de favoritos y botón de acción rápida "Agregar al carrito".
+7. CUANDO el usuario agregue un producto al carrito desde el Home, EL SISTEMA DEBERÁ mostrar una confirmación (SnackBar) con acción para ir al carrito y actualizar el contador global.
+
+---
+
+## Requisito 25 — Exploración avanzada y filtros
+
+**Historia de usuario:** Como comprador, quiero buscar y filtrar productos y tiendas con múltiples criterios, para encontrar exactamente lo que necesito.
+
+**Criterios de aceptación:**
+1. EL SISTEMA DEBERÁ permitir filtrar por distancia máxima, categoría de tienda, modalidad de entrega (recoger, domicilio, envío), rango de precio y horarios (abierto ahora).
+2. EL SISTEMA DEBERÁ organizar los resultados en dos pestañas: **Productos** y **Tiendas**.
+3. La pestaña de productos deberá mostrar precio, tienda, distancia y botón para agregar o ver detalle.
+4. La pestaña de tiendas deberá mostrar logo, categoría, distancia y opciones de entrega soportadas.
+
+---
+
+## Requisito 26 — Detalle de Producto
+
+**Historia de usuario:** Como comprador, quiero ver la información detallada de un producto y elegir la cantidad deseada, para decidir si comprarlo.
+
+**Criterios de aceptación:**
+1. EL SISTEMA DEBERÁ mostrar galería de imágenes grande, nombre, información de la tienda, descripción completa, etiquetas y estado de disponibilidad (Disponible, Agotado, Por encargo).
+2. EL SISTEMA DEBERÁ mostrar precio unitario y precio de oferta tachado en caso de existir descuento.
+3. EL SISTEMA DEBERÁ ofrecer controles de cantidad `[-] [cantidad] [+]`.
+4. EL SISTEMA DEBERÁ proveer dos acciones principales: "Agregar al carrito" y "Comprar ahora" (que añade y navega directo al Checkout).
+
+---
+
+## Requisito 27 — Carritos independientes por tienda
+
+**Historia de usuario:** Como comprador, quiero mantener carritos separados por cada tienda donde seleccione productos, para gestionar mis compras de forma ordenada.
+
+**Criterios de aceptación:**
+1. EL SISTEMA DEBERÁ crear y mantener un carrito independiente por cada tienda (`store_id`).
+2. La pantalla de Carritos deberá listar todas las tiendas con carritos activos, indicando cantidad de productos, subtotal en GTQ y fecha de actualización.
+3. En el detalle del carrito de una tienda, EL SISTEMA DEBERÁ permitir modificar cantidades, eliminar artículos individuales o vaciar el carrito completo.
+4. EL SISTEMA DEBERÁ calcular el subtotal, el costo estimado de entrega y el total estimado.
+
+---
+
+## Requisito 28 — Gestión de Direcciones y Geolocalización
+
+**Historia de usuario:** Como comprador, quiero guardar mis direcciones de entrega con referencias y ubicación en mapa, para agilizar mis pedidos.
+
+**Criterios de aceptación:**
+1. EL SISTEMA DEBERÁ listar las direcciones guardadas identificando tipo (Casa, Trabajo, Otro), dirección completa, contacto y etiqueta de predeterminada.
+2. EL SISTEMA DEBERÁ permitir agregar nuevas direcciones solicitando: etiqueta, tipo, nombre de contacto, teléfono, país, departamento, municipio/ciudad, zona, dirección línea 1, línea 2, referencia y coordenadas (latitud/longitud).
+3. EL SISTEMA DEBERÁ incluir vista previa interactiva/placeholder de mapa y botón "Usar mi ubicación actual".
+4. EL SISTEMA DEBERÁ permitir marcar una dirección como predeterminada y seleccionarla como dirección activa de navegación.
+
+---
+
+## Requisito 29 — Checkout y Confirmación de Compra
+
+**Historia de usuario:** Como comprador, quiero completar el proceso de compra seleccionando tipo de entrega y método de pago en un solo flujo claro, para confirmar mi orden.
+
+**Criterios de aceptación:**
+1. EL SISTEMA DEBERÁ mostrar la dirección de entrega activa con opción "Cambiar dirección".
+2. EL SISTEMA DEBERÁ permitir seleccionar el tipo de entrega: Recoger en tienda (`pickup`), Entrega local (`delivery`) o Envío nacional (`shipping`), actualizando el costo de entrega en el total.
+3. EL SISTEMA DEBERÁ permitir seleccionar el método de pago: Efectivo (`cash`), Transferencia bancaria (`transfer`) o Tarjeta (`card`).
+4. En caso de transferencia bancaria, EL SISTEMA DEBERÁ proveer opción para adjuntar comprobante de pago o registrar número de referencia.
+5. EL SISTEMA DEBERÁ permitir agregar notas o instrucciones especiales para el pedido.
+6. AL confirmar la compra, EL SISTEMA DEBERÁ generar una orden con número único (`ORD-...`), vaciar el carrito correspondiente y navegar a la pantalla de éxito con opciones "Rastrear pedido" y "Seguir comprando".
+
+---
+
+## Requisito 30 — Historial de Pedidos y Línea de Tiempo de Rastrear (Tracking)
+
+**Historia de usuario:** Como comprador, quiero dar seguimiento en tiempo real al estado de mis órdenes, para saber cuándo llegará mi producto.
+
+**Criterios de aceptación:**
+1. EL SISTEMA DEBERÁ mostrar el historial de pedidos agrupado en pestañas: "Activos", "Completados" y "Cancelados".
+2. En el detalle del pedido, EL SISTEMA DEBERÁ mostrar resumen de productos adquiridos con sus snapshots de precios, montos desglosados y método de entrega/pago.
+3. EL SISTEMA DEBERÁ presentar una línea de tiempo visual con los estados del ciclo de vida (`pending_payment`, `payment_submitted`, `payment_verified`, `confirmed`, `preparing`, `ready_for_pickup`, `out_for_delivery`, `shipped`, `delivered`).
+4. Para la fase de prototipo, EL SISTEMA DEBERÁ ofrecer un control de simulación para avanzar el estado del pedido y verificar la reactividad visual.
+
+---
+
+## Requisito 31 — Notificaciones de Compras
+
+**Historia de usuario:** Como comprador, quiero recibir notificaciones sobre cambios en el estado de mis pedidos, para mantenerme informado.
+
+**Criterios de aceptación:**
+1. EL SISTEMA DEBERÁ listar eventos de compra (pedido confirmado, pago verificado, en preparación, en camino, entregado).
+2. Cada notificación deberá mostrar hora/fecha relativa, icono temático y estado de lectura.
+3. Al tocar una notificación, EL SISTEMA DEBERÁ dirigir al usuario al detalle y seguimiento de la orden correspondiente.

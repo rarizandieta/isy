@@ -48,15 +48,26 @@ class DiscoverScreen extends StatelessWidget {
           subtitle: Text(
             '${_followersLabel(store.followers)} · ${store.category ?? ''}',
           ),
-          trailing: following
-              ? OutlinedButton(
-                  onPressed: () => feed.toggleFollow(store.id),
-                  child: const Text('Siguiendo'),
-                )
-              : FilledButton(
-                  onPressed: () => feed.toggleFollow(store.id),
-                  child: const Text('Seguir'),
-                ),
+          trailing: SizedBox(
+            width: 100,
+            child: following
+                ? OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => feed.toggleFollow(store.id),
+                    child: const Text('Siguiendo', style: TextStyle(fontSize: 12)),
+                  )
+                : FilledButton(
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => feed.toggleFollow(store.id),
+                    child: const Text('Seguir', style: TextStyle(fontSize: 12)),
+                  ),
+          ),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute<void>(

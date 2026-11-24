@@ -9,6 +9,9 @@ import '../../data/session_controller.dart';
 import '../../models/profile.dart';
 import '../../widgets/profile_avatar.dart';
 import '../../widgets/profile_badge.dart';
+import '../buyer/address_management_screen.dart';
+import '../buyer/carts_list_screen.dart';
+import '../buyer/orders_list_screen.dart';
 import '../mini_store/mini_store_editor_screen.dart';
 import '../mini_store/mini_store_screen.dart';
 import '../services/service_page_editor_screen.dart';
@@ -84,6 +87,44 @@ class AccountScreen extends StatelessWidget {
           _ServicePageTile(profile: session.activeProfile),
           const Divider(height: 24),
         ],
+        _SectionHeader(title: 'Mis compras y entrega'),
+        ListTile(
+          leading: const Icon(Icons.location_on_outlined),
+          title: const Text('Mis direcciones'),
+          subtitle: const Text('Gestionar lugares de entrega'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => const AddressManagementScreen(),
+            ),
+          ),
+        ),
+        ListTile(
+          leading: const Icon(Icons.shopping_bag_outlined),
+          title: const Text('Mis carritos'),
+          subtitle: const Text('Ver carritos activos por tienda'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => const CartsListScreen(),
+            ),
+          ),
+        ),
+        ListTile(
+          leading: const Icon(Icons.receipt_long_outlined),
+          title: const Text('Mis pedidos'),
+          subtitle: const Text('Historial y seguimiento de compras'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => const OrdersListScreen(),
+            ),
+          ),
+        ),
+        const Divider(height: 24),
         _SectionHeader(title: 'Mis solicitudes de servicio'),
         const _MyRequestsTile(),
         const Divider(height: 24),
