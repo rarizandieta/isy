@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795392866616,
+      "tag": "0000_init_servicios",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795449930241,
+      "tag": "0001_page_images",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795454670808,
+      "tag": "0002_one_page_per_profile",
+      "breakpoints": true
+    }
+  ]
+}

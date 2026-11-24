@@ -30,12 +30,14 @@ services:
       PORT: "3000"
       IDENTITY_URL: "http://identity:3001"
       MINISTORES_URL: "http://ministores:3002"
+      SERVICIOS_URL: "http://servicios:3003"
       REDIS_URL: "redis://redis:6379"
       JWT_SECRET: "dev-secret-change-me"   # DEV ONLY (HS256): el gateway valida el access por firma.
       # Prod: migrar a RS256 -> el gateway solo lleva JWT_PUBLIC_KEY (clave pública), nunca el secreto.
     depends_on:
       - identity
       - ministores
+      - servicios
       - redis
     networks: [isy-net]
 
@@ -74,6 +76,27 @@ services:
       # Persistencia de las imágenes del módulo media (no se pierden al recrear
       # el contenedor). El servicio las escribe en /app/storage/media.
       - mediadata:/app/storage/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [isy-net]
+
+  servicios:
+    build:
+      context: ./backend/servicios
+      dockerfile: Dockerfile
+    environment:
+      PORT: "3003"
+      # Al arrancar, el servicio CREA la base `servicios` si no existe y aplica sus migraciones
+      # (crea las tablas nuevas), así que no depende de que init.sql se haya ejecutado.
+      DATABASE_URL: "postgres://isy:isy@postgres:5432/servicios"
+      # Adjuntos de las solicitudes: se guardan como BLOB en la base. Límites configurables.
+      MAX_FILE_BYTES: "10485760"        # 10 MB por archivo
+      MAX_FILES_PER_REQUEST: "8"
+      MAX_REQUEST_BYTES: "26214400"     # 25 MB sumados por solicitud
+      # Sin JWT_SECRET a propósito: este servicio NO lee el token. Confía en las cabeceras
+      # x-user-id / x-profile-id / x-profile-type que inyecta el gateway, por eso su puerto
+      # NO se publica al host (ni siquiera en dev): hay que entrar siempre por el gateway.
     depends_on:
       postgres:
         condition: service_healthy

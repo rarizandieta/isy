@@ -8,6 +8,9 @@
 CREATE DATABASE identity;
 CREATE DATABASE ministores;
 CREATE DATABASE media;
+-- `servicios` se crea aquí en volúmenes nuevos; en volúmenes que ya existían, el propio
+-- servicio la crea al arrancar (src/database/migrate.ts: ensureDatabase).
+CREATE DATABASE servicios;
 
 -- (Futuro / prod) Roles por servicio con mínimo privilegio, por ejemplo:
 --   CREATE ROLE identity_user LOGIN PASSWORD '...';

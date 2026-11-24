@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    // `nest build` borra dist/ (deleteOutDir) pero no el .tsbuildinfo: con `incremental` TypeScript
+    // cree que los archivos ya están emitidos y deja dist/ incompleto en builds locales repetidos.
+    "incremental": false
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "test", "dist", "**/*spec.ts"]
+}

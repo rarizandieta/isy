@@ -53,6 +53,32 @@ export function serviceRoutes(env: NodeJS.ProcessEnv = process.env): ServiceRout
       // Solo consumible con access token válido (validado en el gateway).
       protected: true,
     },
+    {
+      // Feed de servicios publicados: PÚBLICO (se navega sin cuenta, igual que /feed).
+      // El servicio solo devuelve datos públicos y topa `limit` en 50.
+      name: 'servicios-feed',
+      target: env.SERVICIOS_URL ?? 'http://servicios:3003',
+      prefixes: ['/service-feed'],
+      protected: false,
+    },
+    {
+      // Logo y portada de las páginas de servicios: PÚBLICOS (se muestran en el feed y en la
+      // vitrina, igual que /media/files de las tiendas). Solo lectura; subir/quitar una imagen
+      // se hace por PATCH /service-pages/:id, que sí es protegido.
+      name: 'servicios-images',
+      target: env.SERVICIOS_URL ?? 'http://servicios:3003',
+      prefixes: ['/service-images'],
+      protected: false,
+    },
+    {
+      // Páginas, servicios, plantillas y solicitudes (con adjuntos privados): TODO protegido.
+      // El gateway valida el JWT e inyecta x-user-id / x-profile-id / x-profile-type; el
+      // servicio no lee el token y rechaza (401) lo que llegue sin esas cabeceras.
+      name: 'servicios',
+      target: env.SERVICIOS_URL ?? 'http://servicios:3003',
+      prefixes: ['/service-pages', '/service-templates', '/service-requests'],
+      protected: true,
+    },
   ];
 }
 

@@ -13,11 +13,14 @@ Isy/
 ├── backend/                # Microservicios NestJS INDEPENDIENTES (cada uno su propia metadata)
 │   ├── gateway/            #   proyecto Nest propio · Node 24 (Volta) · puerto 3000
 │   ├── identity/           #   proyecto Nest propio · Node 24 (Volta) · puerto 3001
-│   └── ministores/         #   proyecto Nest propio · Node 24 (Volta) · puerto 3002
+│   ├── ministores/         #   proyecto Nest propio · Node 24 (Volta) · puerto 3002
+│   └── servicios/          #   perfil Servicios (páginas, solicitudes, adjuntos) · Drizzle · puerto 3003
 ├── mobile/                 # App Flutter (paquete isy)
 ├── infra/
 │   ├── nginx/              # reverse proxy + TLS (nginx.conf, certs/)
 │   └── postgres/           # init.sql (crea las BD por servicio)
+├── tools/arch-map/         # Genera el mapa visual de la arquitectura (docs/arquitectura/index.html)
+├── docs/arquitectura/      # Mapa generado (HTML interactivo + Mermaid + JSON). No editar a mano
 ├── isy_mocks/              # Prototipo de UI (mocks navegables) — referencia
 ├── db/                     # Notas/artefactos de BD
 ├── docker-compose.yml      # Orquestación (solo nginx expuesto: 443/80)
@@ -34,7 +37,8 @@ App Flutter ──HTTPS:443──► nginx ──HTTP──► API Gateway ─�
 - **Único expuesto al host:** nginx (443, y 80→443). Gateway, servicios, Postgres y Redis
   viven en la red privada de Docker.
 - **Persistencia:** una Postgres, **un volumen** (`pgdata`), **una base por servicio**
-  (`identity`, `ministores`). Redis es efímero (sin volumen).
+  (`identity`, `ministores`, `media`, `servicios`). Redis es efímero (sin volumen). `identity` y
+  `servicios` aplican sus migraciones al arrancar; `servicios` además crea su base si no existe.
 - Detalle completo en `.kiro/specs/backend-architecture/design.md`.
 
 ## Prerrequisitos

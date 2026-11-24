@@ -1,0 +1,2 @@
+DROP INDEX "service_pages_provider_profile_idx";--> statement-breakpoint
+CREATE UNIQUE INDEX "service_pages_provider_profile_unique" ON "service_pages" USING btree ("provider_profile_id") WHERE "service_pages"."deleted_at" IS NULL;
