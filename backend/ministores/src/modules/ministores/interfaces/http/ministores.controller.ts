@@ -3,12 +3,14 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Headers,
   Param,
   ParseIntPipe,
   Patch,
   Post,
+  UnauthorizedException,
   UploadedFile,
   UploadedFiles,
   UseInterceptors,
@@ -34,7 +36,6 @@ import {
 } from '../../domain/ministores.enums.js';
 
 interface CreateStoreRequestBody {
-  sellerProfileId?: number;
   name: string;
   slug: string;
   categoryId: number;
@@ -154,14 +155,17 @@ export class MinistoresController {
   @Post()
   async createStore(
     @Headers('x-profile-id') profileIdHeader: string,
+    @Headers('x-profile-type') profileTypeHeader: string,
     @Headers('x-user-id') userIdHeader: string,
     @Headers('x-correlation-id') correlationIdHeader: string,
     @Body() body: CreateStoreRequestBody,
   ) {
-    const actorProfileId = this.parseOptionalPositiveInt(profileIdHeader);
+    const actorProfileId = this.requireSellerProfile(profileIdHeader, profileTypeHeader);
     const actorUserId = this.parseOptionalPositiveInt(userIdHeader);
     const input: CreateStoreInput = {
-      sellerProfileId: body.sellerProfileId ?? actorProfileId ?? 0,
+      // El dueño es SIEMPRE el perfil activo del token (lo inyecta el gateway);
+      // nunca se acepta del cuerpo de la petición.
+      sellerProfileId: actorProfileId,
       actorProfileId,
       actorUserId,
       requestId: correlationIdHeader ?? null,
@@ -200,20 +204,19 @@ export class MinistoresController {
   )
   async createStoreWithImage(
     @Headers('x-profile-id') profileIdHeader: string,
+    @Headers('x-profile-type') profileTypeHeader: string,
     @Headers('x-user-id') userIdHeader: string,
     @Headers('x-correlation-id') correlationIdHeader: string,
     @UploadedFiles()
     files: { logo?: Express.Multer.File[]; cover?: Express.Multer.File[] },
     @Body() body: Record<string, string>,
   ) {
-    const actorProfileId = this.parseOptionalPositiveInt(profileIdHeader);
+    const actorProfileId = this.requireSellerProfile(profileIdHeader, profileTypeHeader);
     const actorUserId = this.parseOptionalPositiveInt(userIdHeader);
 
     const parsedBody: CreateStoreInput = {
-      sellerProfileId:
-        this.parseOptionalPositiveInt(body.sellerProfileId) ??
-        actorProfileId ??
-        0,
+      // Igual que en POST /stores: el dueño sale del perfil activo, no del cuerpo.
+      sellerProfileId: actorProfileId,
       actorProfileId,
       actorUserId,
       requestId: correlationIdHeader ?? null,
@@ -575,6 +578,21 @@ export class MinistoresController {
       actorUserId: this.parseOptionalPositiveInt(userIdHeader),
       requestId: correlationIdHeader ?? null,
     });
+  }
+
+  /**
+   * Perfil dueño de una tienda nueva: el perfil ACTIVO que el gateway inyecta desde el
+   * token validado (x-profile-id / x-profile-type). Debe ser un perfil vendedor.
+   */
+  private requireSellerProfile(profileIdHeader: string | undefined, profileTypeHeader: string | undefined): number {
+    const profileId = this.parseOptionalPositiveInt(profileIdHeader);
+    if (profileId === null) {
+      throw new UnauthorizedException('Falta el perfil activo (x-profile-id). Inicia sesión de nuevo.');
+    }
+    if (profileTypeHeader !== 'seller') {
+      throw new ForbiddenException('Solo un perfil vendedor puede crear una Mini Tienda.');
+    }
+    return profileId;
   }
 
   private parseOptionalPositiveInt(value: string | undefined): number | null {

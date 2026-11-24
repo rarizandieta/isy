@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -404,6 +405,7 @@ export class MinistoresService {
 
   async createStore(input: CreateStoreInput) {
     this.validateCreateStoreInput(input);
+    await this.ensureNoLiveStore(input.sellerProfileId);
     await this.ensureCategoryExists(input.categoryId);
 
     const resolvedLogoUrl = await this.resolveImageUrl({
@@ -471,6 +473,9 @@ export class MinistoresService {
     files: { logo?: Express.Multer.File; cover?: Express.Multer.File },
     options?: { qualityMode?: MediaQualityMode; includeHd?: boolean },
   ) {
+    // Antes de subir imágenes: si el perfil ya tiene tienda, no se crean archivos huérfanos.
+    this.validateCreateStoreInput(input);
+    await this.ensureNoLiveStore(input.sellerProfileId);
     const logoAssetId = files.logo
       ? await this.uploadOwnedMedia({
           ownerType: MediaOwnerType.MINI_STORE,
@@ -1218,11 +1223,25 @@ export class MinistoresService {
     return store;
   }
 
-  private ensureStoreOwnership(store: MiniStoreEntity, actorProfileId: number | null) {
-    if (
-      actorProfileId !== null &&
-      Number(store.sellerProfileId) !== actorProfileId
-    ) {
+  /**
+   * Una tienda viva por perfil vendedor (como una página por perfil en servicios). El índice
+   * único parcial `uq_mini_stores_seller_profile_live` lo garantiza también bajo carrera.
+   */
+  private async ensureNoLiveStore(sellerProfileId: number) {
+    const existing = await this.miniStoreRepository.findOne({
+      where: { sellerProfileId: String(sellerProfileId), deletedAt: IsNull() },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new ConflictException(MinistoresService.STORE_TAKEN_MESSAGE);
+    }
+  }
+
+  static readonly STORE_TAKEN_MESSAGE =
+    'Este perfil ya tiene una Mini Tienda. Para otro negocio, crea un perfil nuevo.';
+
+  private ensureStoreOwnership(store: MiniStoreEntity, actorProfileId: number | null) {    // Sin perfil activo no hay dueño que comprobar: se rechaza (antes se dejaba pasar).
+    if (actorProfileId === null || Number(store.sellerProfileId) !== actorProfileId) {
       throw new BadRequestException(
         'Authenticated profile does not own this store',
       );

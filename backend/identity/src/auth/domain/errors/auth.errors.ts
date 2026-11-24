@@ -39,3 +39,11 @@ export class ProfileNotFoundError extends DomainError {
     super('Profile not found');
   }
 }
+
+/** El usuario ya tiene un perfil con ese nombre (los nombres son únicos por usuario). */
+export class ProfileNameTakenError extends DomainError {
+  readonly kind: DomainErrorKind = 'conflict';
+  constructor() {
+    super('Ya tienes un perfil con ese nombre. Elige otro.');
+  }
+}

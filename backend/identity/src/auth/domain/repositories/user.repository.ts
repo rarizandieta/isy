@@ -55,8 +55,9 @@ export abstract class UserRepository {
 
   /**
    * Crea un perfil del tipo dado y lo deja como activo (por defecto); otorga el
-   * rol correspondiente (seller/service_provider). Si ya existe un perfil de ese
-   * tipo, no lo duplica: simplemente lo activa. Operación atómica.
+   * rol correspondiente (seller/service_provider). Un usuario puede tener N perfiles
+   * de cada tipo; el nombre es único por usuario (ProfileNameTakenError si se repite).
+   * Operación atómica.
    */
   abstract createProfile(
     userId: number,

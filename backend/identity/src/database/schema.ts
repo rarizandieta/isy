@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  index,
   integer,
   pgEnum,
   pgTable,
@@ -145,8 +146,11 @@ export const profiles = pgTable(
     ...auditColumns,
   },
   (table) => [
-    // Un único perfil de cada tipo por usuario.
-    uniqueIndex('profiles_user_type_unique').on(table.userId, table.type),
+    // Un usuario puede tener N perfiles de cada tipo (una tienda / una página de
+    // servicios por perfil), pero sin repetir el nombre visible (sin distinguir
+    // mayúsculas). El comprador no tiene nombre (NULL) y no choca con nadie.
+    uniqueIndex('profiles_user_name_unique').on(table.userId, sql`lower(${table.displayName})`),
+    index('profiles_user_type_idx').on(table.userId, table.type),
     // Como máximo un perfil marcado como "por defecto" por usuario.
     uniqueIndex('profiles_user_default_unique')
       .on(table.userId)

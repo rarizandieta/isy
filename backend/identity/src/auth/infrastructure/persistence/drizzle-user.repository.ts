@@ -5,7 +5,7 @@ import type { Database } from '../../../database/database.module.js';
 import { authIdentities, profiles, roles, userRoles, users } from '../../../database/schema.js';
 import { Profile, type ProfileType } from '../../domain/entities/profile.entity.js';
 import { User } from '../../domain/entities/user.entity.js';
-import { EmailAlreadyRegisteredError } from '../../domain/errors/auth.errors.js';
+import { EmailAlreadyRegisteredError, ProfileNameTakenError } from '../../domain/errors/auth.errors.js';
 import {
   type NewUserWithPassword,
   UserRepository,
@@ -172,28 +172,19 @@ export class DrizzleUserRepository extends UserRepository {
   }
 
   async createProfile(userId: number, type: ProfileType, displayName: string): Promise<Profile> {
-    return this.db.transaction(async (tx) => {
-      // ¿Ya tiene un perfil de ese tipo? No duplicamos (unique user_id+type).
-      const [existing] = await tx
-        .select({
-          id: profiles.id,
-          type: profiles.type,
-          displayName: profiles.displayName,
-        })
-        .from(profiles)
-        .where(and(eq(profiles.userId, userId), eq(profiles.type, type)))
-        .limit(1);
+    try {
+      return await this.db.transaction(async (tx) => {
+        // Un usuario puede tener N perfiles de cada tipo: SIEMPRE se crea uno nuevo.
+        // Solo el nombre debe ser único por usuario (sin distinguir mayúsculas).
+        const [taken] = await tx
+          .select({ id: profiles.id })
+          .from(profiles)
+          .where(and(eq(profiles.userId, userId), sql`lower(${profiles.displayName}) = lower(${displayName})`))
+          .limit(1);
+        if (taken) throw new ProfileNameTakenError();
 
-      let profileId: number;
-      let resolvedType: ProfileType;
-      let resolvedName: string | null;
-
-      if (existing) {
-        profileId = existing.id;
-        resolvedType = existing.type as ProfileType;
-        resolvedName = existing.displayName;
-      } else {
-        // Otorga el rol correspondiente (seller / service_provider), idempotente.
+        // Otorga el rol correspondiente (seller / service_provider) una sola vez:
+        // el rol es el permiso; los perfiles son las identidades de cada negocio.
         const [role] = await tx
           .select({ id: roles.id })
           .from(roles)
@@ -206,13 +197,20 @@ export class DrizzleUserRepository extends UserRepository {
             .onConflictDoNothing();
         }
 
+        // Activar el nuevo: primero se desmarca el default actual (índice único
+        // parcial "un default por usuario") y luego se inserta ya como default.
+        await tx
+          .update(profiles)
+          .set({ isDefault: false, updatedAt: new Date(), updatedBy: userId })
+          .where(and(eq(profiles.userId, userId), eq(profiles.isDefault, true)));
+
         const [created] = await tx
           .insert(profiles)
           .values({
             userId,
             type,
             displayName,
-            isDefault: false,
+            isDefault: true,
             createdBy: userId,
             updatedBy: userId,
           })
@@ -221,26 +219,15 @@ export class DrizzleUserRepository extends UserRepository {
             type: profiles.type,
             displayName: profiles.displayName,
           });
-        profileId = created.id;
-        resolvedType = created.type as ProfileType;
-        resolvedName = created.displayName;
-      }
 
-      // Activar: primero desmarcamos el default actual (por el índice único
-      // parcial "un default por usuario"), luego marcamos este.
-      await tx
-        .update(profiles)
-        .set({ isDefault: false, updatedAt: new Date(), updatedBy: userId })
-        .where(and(eq(profiles.userId, userId), eq(profiles.isDefault, true)));
-      await tx
-        .update(profiles)
-        .set({ isDefault: true, updatedAt: new Date(), updatedBy: userId })
-        .where(eq(profiles.id, profileId));
-
-      return new Profile(profileId, userId, resolvedType, true, resolvedName);
-    });
+        return new Profile(created.id, userId, created.type as ProfileType, true, created.displayName);
+      });
+    } catch (err) {
+      // Red de seguridad para el índice unique(user_id, lower(display_name)) bajo carrera.
+      if (this.isUniqueViolation(err)) throw new ProfileNameTakenError();
+      throw err;
+    }
   }
-
   async activateProfile(userId: number, profileId: number): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       const [owned] = await tx

@@ -52,6 +52,8 @@ export class DatabaseExceptionFilter implements ExceptionFilter {
     if (error.code === '23505') {
       const byConstraint: Record<string, string> = {
         mini_stores_slug_key: 'Ya existe una tienda con ese slug.',
+        uq_mini_stores_seller_profile_live:
+          'Este perfil ya tiene una Mini Tienda. Para otro negocio, crea un perfil nuevo.',
         uq_store_sections_name:
           'Ya existe una sección con ese nombre para esta tienda.',
         uq_store_sections_position:

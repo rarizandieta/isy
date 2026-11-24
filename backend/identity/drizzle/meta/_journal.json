@@ -15,6 +15,13 @@
       "when": 1794244525452,
       "tag": "0001_curly_texas_twister",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795454547760,
+      "tag": "0002_profiles_many_per_type",
+      "breakpoints": true
     }
   ]
 }
