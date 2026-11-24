@@ -9,6 +9,14 @@ import '../../shared/widgets/sso_buttons.dart';
 import '../login/login_view.dart';
 import 'register_view_model.dart';
 
+/// Nombre completo: al menos dos palabras de letras (cualquier idioma, con
+/// tildes y ñ), que pueden llevar apóstrofo, guion o punto ("O'Neil",
+/// "María-José", "Ma."), separadas por espacios. Ej.: "Ana López".
+final RegExp _fullNamePattern = RegExp(
+  r"^\p{L}[\p{L}'’.\-]*(?:\s+\p{L}[\p{L}'’.\-]*)+$",
+  unicode: true,
+);
+
 /// Pantalla de registro. Se autoenvuelve con su ViewModel.
 class RegisterView extends StatelessWidget {
   const RegisterView({super.key});
@@ -111,20 +119,31 @@ class _RegisterScreenState extends State<_RegisterScreen> {
                       TextFormField(
                         controller: _name,
                         textInputAction: TextInputAction.next,
+                        // Mayúscula al inicio de cada palabra (nombre y apellido).
+                        textCapitalization: TextCapitalization.words,
+                        autofillHints: const [AutofillHints.name],
                         enabled: !busy,
                         decoration: const InputDecoration(
-                          labelText: 'Nombre',
+                          labelText: 'Nombre completo',
                           prefixIcon: Icon(Icons.person_outline),
                         ),
-                        validator: (v) => (v == null || v.trim().isEmpty)
-                            ? 'Ingresa tu nombre'
-                            : null,
+                        validator: (v) {
+                          final value = v?.trim() ?? '';
+                          if (value.isEmpty) return 'Ingresa tu nombre completo';
+                          return _fullNamePattern.hasMatch(value)
+                              ? null
+                              : 'Escribe al menos nombre y apellido';
+                        },
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _email,
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
+                        // Primera letra en mayúscula; el backend normaliza el
+                        // correo a minúsculas al registrar e iniciar sesión.
+                        textCapitalization: TextCapitalization.sentences,
+                        autofillHints: const [AutofillHints.email],
                         enabled: !busy,
                         decoration: const InputDecoration(
                           labelText: 'Correo',

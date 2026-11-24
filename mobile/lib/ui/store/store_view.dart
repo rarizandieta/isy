@@ -120,10 +120,7 @@ class _StoreViewState extends State<StoreView> {
                     _OpenBadge(isOpen: store.isOpen),
                   ],
                 ),
-                if (store.categoryName != null && store.categoryName!.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  _CategoryPill(label: store.categoryName!, accent: accent),
-                ],
+
                 if (store.tagline != null && store.tagline!.trim().isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text(
@@ -500,6 +497,15 @@ class _Cover extends StatelessWidget {
               ),
             ),
           ),
+          // Giro del negocio: abajo a la derecha, justo donde termina la portada.
+          if (store.categoryName != null && store.categoryName!.isNotEmpty)
+            Positioned(
+              right: 16,
+              // Sobre la imagen: apoyado en el borde inferior de la portada (que termina
+              // 40 px antes del fondo del Stack, donde asoma el logo).
+              bottom: 50,
+              child: _CategoryPill(label: store.categoryName!, accent: accent, onImage: true),
+            ),
           if (onBack != null)
             Positioned(
               top: topInset + 6,
@@ -568,17 +574,23 @@ class _OpenBadge extends StatelessWidget {
 }
 
 class _CategoryPill extends StatelessWidget {
-  const _CategoryPill({required this.label, required this.accent});
+  const _CategoryPill({required this.label, required this.accent, this.onImage = false});
   final String label;
   final Color accent;
+
+  /// Sobre la foto de portada: fondo sólido para que se lea sobre cualquier imagen.
+  final bool onImage;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.12),
+        color: onImage ? Theme.of(context).colorScheme.surface : accent.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
+        boxShadow: onImage
+            ? [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 6, offset: const Offset(0, 2))]
+            : null,
       ),
       child: Text(
         label,

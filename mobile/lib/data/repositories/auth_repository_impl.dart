@@ -189,6 +189,13 @@ class AuthRepositoryImpl extends AuthRepository {
       );
       await _applyProfileMutation(mutation);
       return const Ok(null);
+    } on ApiException catch (e) {
+      // 409 aquí = ya existe un perfil con ese nombre (no es el "correo ya
+      // registrado" del registro): se muestra el mensaje del backend.
+      if (e.statusCode == 409) {
+        return Err(Failure(FailureKind.unknown, e.message));
+      }
+      return Err(_failureFrom(e));
     } catch (e) {
       return Err(_failureFrom(e));
     }

@@ -5,10 +5,13 @@ import 'package:provider/provider.dart';
 import 'core/theme/app_theme.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/auth_repository_impl.dart';
+import 'data/repositories/service_repository.dart';
+import 'data/repositories/service_repository_impl.dart';
 import 'data/repositories/store_repository.dart';
 import 'data/repositories/store_repository_impl.dart';
 import 'data/services/auth_api.dart';
 import 'data/services/profile_api.dart';
+import 'data/services/servicios_api.dart';
 import 'data/services/store_api.dart';
 import 'data/services/token_storage.dart';
 import 'ui/session/auth_gate.dart';
@@ -46,6 +49,10 @@ class IsyApp extends StatelessWidget {
           create: (_) => StoreApi(client: httpClient),
           dispose: (_, api) => api.dispose(),
         ),
+        Provider<ServiciosApi>(
+          create: (_) => ServiciosApi(client: httpClient),
+          dispose: (_, api) => api.dispose(),
+        ),
         Provider<TokenStorage>(create: (_) => tokenStorage),
         // --- Tema (preferencia persistida en el dispositivo) ---
         ChangeNotifierProvider<ThemeController>(
@@ -66,6 +73,13 @@ class IsyApp extends StatelessWidget {
         Provider<StoreRepository>(
           create: (ctx) => StoreRepositoryImpl(
             ctx.read<StoreApi>(),
+            ctx.read<AuthRepository>(),
+          ),
+        ),
+        // --- Repositorio de Servicios (usa el token de AuthRepository) ---
+        Provider<ServiceRepository>(
+          create: (ctx) => ServiceRepositoryImpl(
+            ctx.read<ServiciosApi>(),
             ctx.read<AuthRepository>(),
           ),
         ),

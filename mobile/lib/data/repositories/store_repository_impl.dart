@@ -6,6 +6,7 @@ import '../../domain/models/mini_store.dart';
 import '../../domain/models/store_category.dart';
 import '../../domain/models/store_product.dart';
 import '../../domain/models/store_section.dart';
+import '../api_exception.dart';
 import '../failure_mapper.dart';
 import '../services/store_api.dart';
 import 'auth_repository.dart';
@@ -116,6 +117,11 @@ class StoreRepositoryImpl implements StoreRepository {
     }
     try {
       return Ok<T>(await action(token));
+    } on ApiException catch (e) {
+      // 409 de ministores (p. ej. "este perfil ya tiene una Mini Tienda", slug
+      // repetido): se muestra el mensaje del backend, no el del registro.
+      if (e.statusCode == 409) return Err<T>(Failure(FailureKind.unknown, e.message));
+      return Err<T>(failureFromError(e));
     } catch (e) {
       return Err<T>(failureFromError(e));
     }

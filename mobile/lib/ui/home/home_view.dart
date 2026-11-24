@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../account/account_view.dart';
+import '../services/services_feed_view.dart';
 import 'feed_view.dart';
 
 /// Pantalla principal tras iniciar sesión: contenedor con la barra de
@@ -19,11 +20,7 @@ class _HomeViewState extends State<HomeView> {
 
   static const _tabs = [
     FeedView(),
-    _ComingSoon(
-      title: 'Explorar',
-      icon: Icons.search,
-      message: 'Pronto podrás descubrir tiendas y buscar productos aquí.',
-    ),
+    ServicesFeedView(),
     _ComingSoon(
       title: 'Mensajes',
       icon: Icons.chat_bubble_outline,
@@ -101,3 +98,4 @@ class _ComingSoon extends StatelessWidget {
     );
   }
 }
+

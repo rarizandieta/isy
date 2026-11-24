@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/repositories/auth_repository.dart';
+import '../../data/repositories/service_repository.dart';
 import '../../data/repositories/store_repository.dart';
+import '../../domain/models/service_models.dart';
 import '../../domain/models/mini_store.dart';
 import '../../domain/models/profile.dart';
 import '../profile/create_profile_view.dart';
+import '../services/service_page_editor_view.dart';
+import '../services/service_page_view.dart';
+import '../services/service_requests_view.dart';
 import '../shared/profile_ui.dart';
 import '../store/store_editor_view.dart';
 import '../store/store_view.dart';
@@ -23,6 +28,7 @@ class AccountView extends StatelessWidget {
       create: (ctx) => AccountViewModel(
         ctx.read<AuthRepository>(),
         ctx.read<StoreRepository>(),
+        ctx.read<ServiceRepository>(),
       ),
       child: const _AccountScreen(),
     );
@@ -53,6 +59,11 @@ class _AccountScreen extends StatelessWidget {
                     _MiniStoreTile(vm: vm),
                     const Divider(height: 24),
                   ],
+                  if (vm.isServiceActive) ...[
+                    const _SectionHeader('Mi página de servicios'),
+                    _ServicesSection(vm: vm),
+                    const Divider(height: 24),
+                  ],
                   const _SectionHeader('Mis perfiles'),
                   for (final p in vm.profiles)
                     _ProfileTile(
@@ -70,11 +81,15 @@ class _AccountScreen extends StatelessWidget {
                   const _SectionHeader('Ajustes'),
                   _ThemeTile(
                     mode: context.watch<ThemeController>().mode,
-                    onChanged: (m) => context.read<ThemeController>().setMode(m),
+                    onChanged: (m) =>
+                        context.read<ThemeController>().setMode(m),
                   ),
                   ListTile(
                     leading: Icon(Icons.logout, color: scheme.error),
-                    title: Text('Cerrar sesión', style: TextStyle(color: scheme.error)),
+                    title: Text(
+                      'Cerrar sesión',
+                      style: TextStyle(color: scheme.error),
+                    ),
                     onTap: () => _logout(context),
                   ),
                   const SizedBox(height: 24),
@@ -86,7 +101,9 @@ class _AccountScreen extends StatelessWidget {
 
   Future<void> _switchProfile(BuildContext context, int profileId) async {
     final messenger = ScaffoldMessenger.of(context);
-    final error = await context.read<AccountViewModel>().switchProfile(profileId);
+    final error = await context.read<AccountViewModel>().switchProfile(
+      profileId,
+    );
     if (error != null) {
       messenger.showSnackBar(SnackBar(content: Text(error)));
     }
@@ -135,16 +152,24 @@ class _Header extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             user?.fullName ?? 'Usuario',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
-          Text(user?.email ?? '', style: TextStyle(color: scheme.onSurfaceVariant)),
+          Text(
+            user?.email ?? '',
+            style: TextStyle(color: scheme.onSurfaceVariant),
+          ),
         ],
       ),
     );
   }
 
   static String _initials(String fullName) {
-    final parts = fullName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return '?';
     final first = parts.first.substring(0, 1);
     final last = parts.length > 1 ? parts.last.substring(0, 1) : '';
@@ -217,6 +242,85 @@ class _MiniStoreTile extends StatelessWidget {
   }
 }
 
+/// Sección del perfil de servicios: mi página (o crearla si aún no existe) y
+/// la bandeja de solicitudes que recibe. Las solicitudes que el usuario ENVÍA
+/// como cliente ("Mis solicitudes de servicio") irán en el perfil comprador.
+class _ServicesSection extends StatelessWidget {
+  const _ServicesSection({required this.vm});
+  final AccountViewModel vm;
+
+  @override
+  Widget build(BuildContext context) {
+    const serviceColor = Color(0xFF1E88E5);
+    if (vm.servicesLoading && vm.myPages.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    return Column(
+      children: [
+        for (final ServicePage page in vm.myPages)
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: serviceColor,
+                child: Icon(Icons.handyman_outlined, color: Colors.white),
+              ),
+              title: Text(
+                page.name,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                '${page.stats.publishedCount} publicados · ${page.stats.newRequestCount} solicitudes nuevas',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _open(context, ServicePageView(pageId: page.id)),
+            ),
+          ),
+        // Solo se ofrece crear la primera página. Otra página u otro negocio se
+        // crea con un perfil nuevo ("Crear nuevo perfil"), como en la Mini Tienda.
+        if (vm.myPages.isEmpty)
+          ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.add)),
+            title: const Text('Crear mi página de servicios'),
+            subtitle: const Text(
+              'Cita, cotización o pedido: tú configuras el formulario',
+            ),
+            onTap: () => _open(
+              context,
+              ServicePageEditorView(
+                suggestedName: vm.activeProfile?.displayName,
+              ),
+            ),
+          ),
+        if (vm.myPages.isNotEmpty)
+          ListTile(
+            leading: Badge(
+              isLabelVisible: vm.newRequestCount > 0,
+              label: Text('${vm.newRequestCount}'),
+              child: const CircleAvatar(child: Icon(Icons.inbox_outlined)),
+            ),
+            title: const Text('Solicitudes recibidas'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _open(context, const ServiceRequestsView.received()),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _open(BuildContext context, Widget screen) async {
+    final accountVm = context.read<AccountViewModel>();
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => screen),
+    );
+    await accountVm.refresh();
+  }
+}
+
 class _ProfileTile extends StatelessWidget {
   const _ProfileTile({
     required this.profile,
@@ -285,7 +389,10 @@ class _ThemeTile extends StatelessWidget {
         onSelected: onChanged,
         icon: const Icon(Icons.arrow_drop_down),
         itemBuilder: (_) => const [
-          PopupMenuItem(value: ThemeMode.system, child: Text('Según el sistema')),
+          PopupMenuItem(
+            value: ThemeMode.system,
+            child: Text('Según el sistema'),
+          ),
           PopupMenuItem(value: ThemeMode.light, child: Text('Claro')),
           PopupMenuItem(value: ThemeMode.dark, child: Text('Oscuro')),
         ],
@@ -306,9 +413,9 @@ class _SectionHeader extends StatelessWidget {
       child: Text(
         title.toUpperCase(),
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              letterSpacing: 0.8,
-            ),
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          letterSpacing: 0.8,
+        ),
       ),
     );
   }
