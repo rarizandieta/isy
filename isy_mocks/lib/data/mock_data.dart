@@ -57,6 +57,14 @@ class MockData {
           category: 'Hogar',
           followers: 412,
         ),
+        const Profile(
+          id: 'p_copias',
+          type: ProfileType.service,
+          displayName: 'Copias y Más',
+          description: 'Fotocopias, impresiones y anillados.',
+          category: 'Copias e impresiones',
+          followers: 268,
+        ),
       ];
 
   /// Tiendas externas que aparecen en Explorar / feed.
@@ -95,6 +103,24 @@ class MockData {
           description: 'Accesorios para tus dispositivos.',
           category: 'Tecnología',
           followers: 2040,
+          isOwnedByUser: false,
+        ),
+        const Profile(
+          id: 'ext_glam',
+          type: ProfileType.service,
+          displayName: 'Glam Studio',
+          description: 'Cortes, color y manicure con cita previa.',
+          category: 'Belleza',
+          followers: 3980,
+          isOwnedByUser: false,
+        ),
+        const Profile(
+          id: 'ext_carwash',
+          type: ProfileType.service,
+          displayName: 'AutoSpa Brillo',
+          description: 'Lavado, encerado y detallado a domicilio.',
+          category: 'Lavado de autos',
+          followers: 1520,
           isOwnedByUser: false,
         ),
       ];

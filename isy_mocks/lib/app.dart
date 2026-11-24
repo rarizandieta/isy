@@ -6,6 +6,7 @@ import 'core/theme/app_theme.dart';
 import 'data/chat_controller.dart';
 import 'data/feed_controller.dart';
 import 'data/mini_store_controller.dart';
+import 'data/service_controller.dart';
 import 'data/session_controller.dart';
 
 /// Raíz de la app. Conecta los providers y aplica el tema del perfil activo.
@@ -20,6 +21,7 @@ class IsyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => FeedController()),
         ChangeNotifierProvider(create: (_) => ChatController()),
         ChangeNotifierProvider(create: (_) => MiniStoreController()),
+        ChangeNotifierProvider(create: (_) => ServiceController()),
       ],
       child: Consumer<SessionController>(
         builder: (context, session, _) {

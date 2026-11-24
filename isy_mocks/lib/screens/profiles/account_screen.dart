@@ -4,12 +4,16 @@ import 'package:provider/provider.dart';
 import '../../core/routing/routes.dart';
 import '../../core/theme/profile_palettes.dart';
 import '../../data/mini_store_controller.dart';
+import '../../data/service_controller.dart';
 import '../../data/session_controller.dart';
 import '../../models/profile.dart';
 import '../../widgets/profile_avatar.dart';
 import '../../widgets/profile_badge.dart';
 import '../mini_store/mini_store_editor_screen.dart';
 import '../mini_store/mini_store_screen.dart';
+import '../services/service_page_editor_screen.dart';
+import '../services/service_page_screen.dart';
+import '../services/service_requests_screen.dart';
 import 'create_profile_screen.dart';
 
 class AccountScreen extends StatelessWidget {
@@ -75,6 +79,14 @@ class AccountScreen extends StatelessWidget {
           _MiniStoreTile(profile: session.activeProfile),
           const Divider(height: 24),
         ],
+        if (session.activeType == ProfileType.service) ...[
+          _SectionHeader(title: 'Mi página de servicios'),
+          _ServicePageTile(profile: session.activeProfile),
+          const Divider(height: 24),
+        ],
+        _SectionHeader(title: 'Mis solicitudes de servicio'),
+        const _MyRequestsTile(),
+        const Divider(height: 24),
         _SectionHeader(title: 'Mis perfiles'),
         for (final p in session.profiles)
           ListTile(
@@ -246,6 +258,111 @@ class _MiniStoreTile extends StatelessWidget {
             );
           }
         },
+      ),
+    );
+  }
+}
+
+/// Acceso a la página de servicios del perfil activo y a sus solicitudes.
+class _ServicePageTile extends StatelessWidget {
+  final Profile profile;
+  const _ServicePageTile({required this.profile});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<ServiceController>();
+    final page = controller.pageForProfile(profile.id);
+    final accent = page != null ? page.accent : brandColorFor(profile.type);
+    final newCount = page != null ? controller.newCountFor(page.id) : 0;
+
+    return Column(
+      children: [
+        Card(
+          margin: const EdgeInsets.symmetric(horizontal: 12),
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: accent,
+              child: const Icon(Icons.handyman, color: Colors.white),
+            ),
+            title: Text(
+              page != null ? page.name : 'Crear tu página de servicios',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              page != null
+                  ? 'Ver y administrar tus servicios'
+                  : 'Elige una plantilla y empieza a recibir solicitudes',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              if (page != null) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => ServicePageScreen(pageId: page.id),
+                  ),
+                );
+              } else {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => ServicePageEditorScreen(
+                      createForProfileId: profile.id,
+                      createForName: profile.displayName,
+                    ),
+                  ),
+                );
+              }
+            },
+          ),
+        ),
+        if (page != null)
+          ListTile(
+            leading: Badge(
+              isLabelVisible: newCount > 0,
+              label: Text('$newCount'),
+              child: const Icon(Icons.inbox_outlined),
+            ),
+            title: const Text('Solicitudes recibidas'),
+            subtitle: Text(newCount > 0
+                ? '$newCount nueva${newCount == 1 ? '' : 's'} por atender'
+                : 'Sin solicitudes nuevas'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => ServiceRequestsScreen(pageId: page.id),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _MyRequestsTile extends StatelessWidget {
+  const _MyRequestsTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final active = context.watch<ServiceController>().myActiveCount;
+    return ListTile(
+      leading: Badge(
+        isLabelVisible: active > 0,
+        label: Text('$active'),
+        child: const Icon(Icons.assignment_outlined),
+      ),
+      title: const Text('Mis solicitudes'),
+      subtitle: Text(active > 0
+          ? '$active en curso'
+          : 'Sigue el estado de los servicios que pides'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => const ServiceRequestsScreen(),
+        ),
       ),
     );
   }

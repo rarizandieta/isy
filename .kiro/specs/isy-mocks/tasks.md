@@ -106,3 +106,88 @@ requisitos que cubre. El objetivo es un prototipo que levante en Chrome (web) co
   - _Requisitos: todos_
 ```
 
+
+
+---
+
+## Feature — Perfil de Servicios (Página de Servicios)
+
+> Diseño en `design.md` §12 · Requisitos R16–R23 · BD en `database.md` Módulo 3.
+
+- [x] 17. Modelos y datos de Servicios
+  - [x] 17.1 `models/service_page.dart`: enums (flujo, modalidad, precio, tipo de campo, estado) y modelos (`ServicePage`, `ServiceOffering`, `RequestField`, `ServiceRequest`, `RequestAnswer`, `StatusEvent`)
+  - [x] 17.2 `data/service_templates.dart`: plantillas Belleza, Plomería, Impresiones, Jardinería, Carwash y En blanco
+  - [x] 17.3 `data/service_controller.dart`: páginas, servicios, solicitudes, transiciones de estado y seeds
+  - [x] 17.4 Registrar `ServiceController` en `app.dart`; agregar perfiles de demo (`p_copias`, `ext_glam`, `ext_carwash`)
+  - _Requisitos: R16–R22_
+
+- [x] 18. Página de servicios
+  - [x] 18.1 `service_page_screen.dart` (visitante y dueño, detalle de servicio en bottom sheet)
+  - [x] 18.2 `service_page_editor_screen.dart` (selector de plantillas, identidad, modalidades, cobertura, pagos)
+  - _Requisitos: R16, R17_
+
+- [x] 19. Servicios y constructor de formulario
+  - [x] 19.1 `service_offering_editor_screen.dart` (flujo, precio, unidad, publicación)
+  - [x] 19.2 Constructor de campos: agregar / editar / eliminar / reordenar, opciones con extra, cantidad
+  - [x] 19.3 Vista previa del formulario
+  - [x] 19.4 Publicar servicio → anuncio automático en el Feed
+  - _Requisitos: R18, R19_
+
+- [x] 20. Solicitud del cliente
+  - [x] 20.1 `service_request_screen.dart`: render dinámico de los 11 tipos de campo
+  - [x] 20.2 Adjuntar / quitar archivos y fotos (simulado), fecha y hora para citas, modalidad
+  - [x] 20.3 Estimado en vivo y validación de obligatorios
+  - _Requisitos: R20_
+
+- [x] 21. Gestión y seguimiento de solicitudes
+  - [x] 21.1 `service_requests_screen.dart` (bandeja proveedor / mis solicitudes, filtros)
+  - [x] 21.2 `service_request_detail_screen.dart` (respuestas, archivos, línea de tiempo)
+  - [x] 21.3 Acciones por rol y estado (cotizar, aceptar, rechazar, iniciar, lista, completar, cancelar)
+  - [x] 21.4 "Simular respuesta del proveedor" (solo mock) y contacto por chat
+  - _Requisitos: R21, R22_
+
+- [x] 22. Navegación
+  - [x] 22.1 Cuenta: "Mi página de servicios", "Solicitudes recibidas" y "Mis solicitudes"
+  - [x] 22.2 Perfil de tienda: botón "Ver servicios"
+  - _Requisitos: R23_
+
+- [x] 23. Verificación
+  - [x] 23.1 `flutter analyze` sin issues
+  - [x] 23.2 `flutter build web` compila
+  - _Requisitos: todos_
+
+
+---
+
+## Backend — microservicio `servicios` (R16–R23)
+
+> Código en `backend/servicios` (ver su README). Verificado de extremo a extremo a través del gateway
+> con JWT reales (135 comprobaciones: autorización, plantillas, formulario, adjuntos, ciclo de vida,
+> concurrencia y borrado). La app Flutter (`mobile/`) ya los consume (ver 29.1).
+
+- [x] 24. Servicio y base de datos
+  - [x] 24.1 Proyecto NestJS + Drizzle ORM (`backend/servicios`, puerto 3003, Dockerfile)
+  - [x] 24.2 Esquema de 7 tablas, enums, checks e índices; migración inicial generada (`drizzle/`)
+  - [x] 24.3 Arranque que **crea la base si falta y aplica las migraciones pendientes**
+  - [x] 24.4 Registrado en compose, `init.sql`, `.env.example`; puerto **no** publicado al host
+- [x] 25. Autorización con el gateway
+  - [x] 25.1 Rutas en el gateway: `/service-pages`, `/service-templates`, `/service-requests` (protegidas) y `/service-feed` (pública)
+  - [x] 25.2 `GatewayAuthGuard` global: exige `x-user-id` / `x-profile-id` / `x-profile-type`; `@Public()`, `@RequireProfileType()`
+  - [x] 25.3 `client_max_body_size 30m` en nginx para los adjuntos
+- [x] 26. Catálogo (R16–R19)
+  - [x] 26.1 Páginas: crear (con plantilla), listar, ver, editar, borrado lógico
+  - [x] 26.2 Servicios con precio validado, publicación y borrado lógico
+  - [x] 26.3 Formulario configurable: 11 tipos de campo, opciones con extra, un campo cantidad, reconciliación por id
+  - [x] 26.4 Plantillas de arranque (6) en el servidor
+- [x] 27. Solicitudes (R20–R22)
+  - [x] 27.1 Envío JSON o multipart; validación contra el formulario; estimado calculado en el servidor
+  - [x] 27.2 Adjuntos como `bytea` con validación de extensión, firma real y límites; descarga privada
+  - [x] 27.3 Máquina de estados con control de concurrencia y `allowedActions` por rol
+  - [x] 27.4 Bandejas del cliente y del proveedor con contadores por grupo
+- [x] 28. Feed público de servicios publicados (R18.5)
+- [ ] 29. Pendiente / siguientes pasos
+  - [x] 29.1 Consumir la API desde Flutter: `mobile/` ya implementa Servicios (`ServiciosApi`, `ServiceRepository`, `ui/services/*`; pestaña Explorar = feed de servicios; sección en Cuenta). Compila (`flutter analyze` limpio, APK debug OK); falta prueba manual contra el backend levantado
+  - [x] 29.2 Fotos de portada y logo de la página: `logoImageBase64`/`coverImageBase64` en POST/PATCH `/service-pages` (mismo contrato que Mini Tiendas), guardadas como BLOB (`service_page_images`) y servidas en `GET /service-images/:id` (público). Verificado por HTTP (35 comprobaciones); falta probar la selección de foto en el teléfono
+  - [ ] 29.3 Hacer que `JwtAuthGuard` de identity consulte la blocklist (hallazgo de seguridad abierto)
+  - [ ] 29.4 Tope de solicitudes abiertas por cliente y escaneo de adjuntos si se publica
+

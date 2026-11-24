@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Isy · Mapa de arquitectura</title>
+  <style>
+/*__CSS__*/
+  </style>
+</head>
+<body>
+  <a class="skip" href="#view">Saltar al contenido</a>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">isi</span>
+      <div>
+        <h1>Mapa de arquitectura</h1>
+        <p id="meta"></p>
+      </div>
+    </div>
+    <nav id="tabs" role="tablist" aria-label="Vistas"></nav>
+    <div class="actions">
+      <button id="warnBtn" class="btn ghost" type="button"></button>
+      <button id="themeBtn" class="btn ghost" type="button" aria-label="Cambiar entre tema claro y oscuro">◐</button>
+    </div>
+  </header>
+  <main id="view" tabindex="-1"></main>
+  <dialog id="dlg"></dialog>
+  <script>
+    // Si algo falla al dibujar, se muestra el error en pantalla en vez de dejarla en blanco.
+    addEventListener('error', (e) => {
+      const box = document.createElement('pre');
+      box.style.cssText = 'margin:16px;padding:12px;border:2px solid #c62828;border-radius:8px;white-space:pre-wrap;background:#fff;color:#111';
+      box.textContent = `Error del visor: ${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno})`;
+      document.body.append(box);
+    });
+  </script>
+  <script>
+    const MODEL = /*__DATA__*/null;
+  </script>
+  <script>
+/*__JS__*/
+  </script>
+</body>
+</html>

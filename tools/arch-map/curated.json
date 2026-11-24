@@ -1,0 +1,155 @@
+{
+  "_comment": "Conocimiento que NO se puede inferir del código. El generador lo valida contra el modelo y avisa si algo quedó obsoleto (nodos, endpoints o columnas que ya no existen).",
+  "logicalRefs": [
+    {
+      "from": "ministores.mini_stores.seller_profile_id",
+      "to": "identity.profiles.id",
+      "note": "Referencia lógica: no hay FK entre bases. El perfil llega en el header x-profile-id que inyecta el gateway."
+    }
+  ],
+  "flows": [
+    {
+      "id": "login",
+      "title": "Inicio de sesión",
+      "summary": "Credenciales → tokens. Es una ruta pública del gateway, con rate limit estricto.",
+      "participants": ["app", "nginx", "gateway", "redis", "identity", "db:identity"],
+      "steps": [
+        { "from": "app", "to": "nginx", "label": "POST /api/auth/login", "detail": "HTTPS :443 con email y contraseña." },
+        { "from": "nginx", "to": "gateway", "label": "POST /auth/login", "detail": "nginx quita el prefijo /api/ al reenviar." },
+        { "from": "gateway", "to": "redis", "label": "INCR rl:* por IP", "detail": "Rate limit con ventana. Login lleva un límite estricto además del general. Fail-open si Redis cae." },
+        { "from": "gateway", "to": "identity", "label": "proxy /auth (público)", "detail": "No exige token. Añade x-correlation-id y quita cabeceras de identidad que mande el cliente.", "ref": "POST /auth/login" },
+        { "from": "identity", "to": "db:identity", "label": "credenciales, roles, perfil activo", "detail": "Busca el hash por email, compara con bcrypt, lee roles y el perfil activo." },
+        { "from": "identity", "to": "db:identity", "label": "crea user_sessions + last_login_at", "detail": "Guarda solo el hash SHA-256 del refresh token." },
+        { "from": "identity", "to": "app", "label": "200 accessToken + refreshToken", "detail": "El access es un JWT con jti y el perfil activo (profileId/profileType).", "dashed": true }
+      ]
+    },
+    {
+      "id": "protected",
+      "title": "Petición protegida",
+      "summary": "Cómo llega la identidad a un microservicio sin que este lea el JWT.",
+      "participants": ["app", "nginx", "gateway", "redis", "ministores", "db:ministores"],
+      "steps": [
+        { "from": "app", "to": "nginx", "label": "GET /api/stores/mine", "detail": "Authorization: Bearer <access token>." },
+        { "from": "nginx", "to": "gateway", "label": "GET /stores/mine" },
+        { "from": "gateway", "to": "gateway", "label": "valida firma HS256", "detail": "Sin tocar la base. 401 si falta, es inválido o expiró." },
+        { "from": "gateway", "to": "redis", "label": "EXISTS bl:<jti>", "detail": "¿El token fue revocado por un logout? Fail-open si Redis no responde." },
+        { "from": "gateway", "to": "ministores", "label": "proxy + x-user-id, x-profile-id, x-profile-type", "detail": "Quita Authorization: el microservicio confía en las cabeceras del gateway.", "ref": "GET /stores/mine" },
+        { "from": "ministores", "to": "db:ministores", "label": "mini_stores por seller_profile_id", "detail": "El perfil activo (x-profile-id) decide de quién es la tienda." },
+        { "from": "ministores", "to": "app", "label": "200 tienda del perfil", "dashed": true }
+      ]
+    },
+    {
+      "id": "jwt",
+      "title": "Emisión y validación del JWT",
+      "summary": "identity firma, el gateway verifica. No hay llamadas de red entre ellos: comparten el secreto y la blocklist de Redis.",
+      "participants": ["identity", "app", "gateway", "redis"],
+      "steps": [
+        { "from": "identity", "to": "identity", "label": "firma el JWT (HS256)", "detail": "Con JWT_SECRET. Claims: sub, email, roles, profileId, profileType. Añade jti (UUID) y exp = ACCESS_TTL (15 min)." },
+        { "from": "identity", "to": "app", "label": "accessToken + refreshToken", "detail": "El access es el JWT; el refresh es opaco (identity solo guarda su hash).", "dashed": true },
+        { "from": "app", "to": "gateway", "label": "Authorization: Bearer <JWT>", "detail": "En cada petición a una ruta protegida (pasa por nginx)." },
+        { "from": "gateway", "to": "gateway", "label": "verifica la firma HS256", "detail": "Con el MISMO JWT_SECRET. No consulta a identity ni a ninguna base de datos." },
+        { "from": "gateway", "to": "redis", "label": "EXISTS bl:<jti>", "detail": "¿Se revocó este token? identity lo escribe en el logout; el gateway solo lo lee." },
+        { "from": "gateway", "to": "gateway", "label": "inyecta cabeceras x-*", "detail": "x-user-id, x-profile-id y x-profile-type salen de los claims; se quita Authorization antes de reenviar." }
+      ]
+    },
+    {
+      "id": "me",
+      "title": "Ruta que valida identity (GET /auth/me)",
+      "summary": "El prefijo /auth es público en el gateway, así que el token lo valida el propio identity con su JwtAuthGuard.",
+      "participants": ["app", "nginx", "gateway", "identity", "db:identity"],
+      "steps": [
+        { "from": "app", "to": "nginx", "label": "GET /api/auth/me", "detail": "Authorization: Bearer <JWT>." },
+        { "from": "nginx", "to": "gateway", "label": "GET /auth/me" },
+        { "from": "gateway", "to": "gateway", "label": "/auth es pública: no valida", "detail": "No verifica la firma ni consulta la blocklist. Reenvía con el header Authorization intacto." },
+        { "from": "gateway", "to": "identity", "label": "proxy /auth", "ref": "GET /auth/me" },
+        { "from": "identity", "to": "identity", "label": "JwtAuthGuard: verifica firma", "detail": "Solo firma HS256: no consulta la blocklist, así que un token cerrado con logout todavía pasa hasta que expire." },
+        { "from": "identity", "to": "db:identity", "label": "usuario y roles por sub" },
+        { "from": "identity", "to": "app", "label": "200 usuario", "dashed": true }
+      ]
+    },
+    {
+      "id": "service-request",
+      "title": "Solicitar un servicio con archivos",
+      "summary": "El cliente envía su pedido (p. ej. documentos a imprimir). El servidor valida contra el formulario del proveedor y guarda los archivos como BLOB en Postgres.",
+      "participants": ["app", "nginx", "gateway", "redis", "servicios", "db:servicios"],
+      "steps": [
+        { "from": "app", "to": "nginx", "label": "POST /api/service-requests (multipart)", "detail": "Parte `payload` (JSON con las respuestas) + una parte por archivo, llamada como el id del campo de archivos. Hasta 25 MB por solicitud." },
+        { "from": "nginx", "to": "gateway", "label": "POST /service-requests", "detail": "client_max_body_size 30m en nginx: por defecto cortaría en 1 MB (413)." },
+        { "from": "gateway", "to": "gateway", "label": "valida firma HS256", "detail": "Ruta protegida: 401 si falta o es inválido el token." },
+        { "from": "gateway", "to": "redis", "label": "EXISTS bl:<jti>", "detail": "¿Token revocado? Fail-open si Redis no responde." },
+        { "from": "gateway", "to": "servicios", "label": "proxy + x-user-id, x-profile-id, x-profile-type", "detail": "El cuerpo (multipart) pasa intacto; se quita Authorization.", "ref": "POST /service-requests" },
+        { "from": "servicios", "to": "servicios", "label": "GatewayAuthGuard", "detail": "No lee el JWT: exige las cabeceras del gateway (401 si faltan) y que no sea el dueño del servicio (403)." },
+        { "from": "servicios", "to": "servicios", "label": "valida contra el formulario", "detail": "Obligatorios, opciones, cita, modalidad y archivos (extensión + firma real, tamaño). Calcula el estimado: (precio + extras) × cantidad. Nunca usa el del cliente." },
+        { "from": "servicios", "to": "db:servicios", "label": "solicitud + respuestas + adjuntos (bytea)", "detail": "Una sola transacción: service_requests, service_request_events, service_request_answers y service_request_files." },
+        { "from": "servicios", "to": "app", "label": "201 detalle de la solicitud", "detail": "Incluye allowedActions: las acciones válidas para quien consulta.", "dashed": true }
+      ]
+    },
+    {
+      "id": "service-file",
+      "title": "Descargar un adjunto",
+      "summary": "Los adjuntos son privados: solo el cliente de la solicitud y el proveedor dueño de la página.",
+      "participants": ["app", "gateway", "servicios", "db:servicios"],
+      "steps": [
+        { "from": "app", "to": "gateway", "label": "GET /service-requests/:id/files/:fileId", "detail": "Con Authorization: Bearer (la app debe enviarlo; no es un recurso público como /media/files)." },
+        { "from": "gateway", "to": "servicios", "label": "proxy protegido + x-*", "ref": "GET /service-requests/:id/files/:fileId" },
+        { "from": "servicios", "to": "db:servicios", "label": "¿eres cliente o proveedor de esta solicitud?", "detail": "Cliente = mismo usuario; proveedor = perfil activo dueño de la página. Si no, 404 (no se revela que existe)." },
+        { "from": "servicios", "to": "db:servicios", "label": "lee el BLOB del archivo", "detail": "`data` solo se selecciona aquí, nunca en listados." },
+        { "from": "servicios", "to": "app", "label": "200 archivo", "detail": "Content-Type fijado por el servidor, Content-Disposition attachment, nosniff, CSP sandbox y no-store.", "dashed": true }
+      ]
+    },
+    {
+      "id": "refresh",
+      "title": "Renovar sesión",
+      "summary": "Rotación del refresh token: cada uso emite uno nuevo.",
+      "participants": ["app", "nginx", "gateway", "identity", "db:identity"],
+      "steps": [
+        { "from": "app", "to": "nginx", "label": "POST /api/auth/refresh", "detail": "Cuerpo con el refresh token actual." },
+        { "from": "nginx", "to": "gateway", "label": "POST /auth/refresh" },
+        { "from": "gateway", "to": "identity", "label": "proxy /auth (público)", "ref": "POST /auth/refresh" },
+        { "from": "identity", "to": "db:identity", "label": "busca sesión activa por hash", "detail": "Si no existe o fue revocada: 401." },
+        { "from": "identity", "to": "db:identity", "label": "rota el hash + last_used_at", "detail": "El refresh anterior deja de servir." },
+        { "from": "identity", "to": "app", "label": "200 nuevo access + refresh", "dashed": true }
+      ]
+    },
+    {
+      "id": "logout",
+      "title": "Cerrar sesión",
+      "summary": "Revoca el refresh token y bloquea el access token restante en Redis.",
+      "participants": ["app", "nginx", "gateway", "identity", "db:identity", "redis"],
+      "steps": [
+        { "from": "app", "to": "nginx", "label": "POST /api/auth/logout", "detail": "Refresh token en el cuerpo; el access en Authorization." },
+        { "from": "nginx", "to": "gateway", "label": "POST /auth/logout" },
+        { "from": "gateway", "to": "identity", "label": "proxy /auth (público)", "ref": "POST /auth/logout" },
+        { "from": "identity", "to": "db:identity", "label": "revoca user_sessions", "detail": "Marca revoked_at por hash del refresh." },
+        { "from": "identity", "to": "redis", "label": "SET bl:<jti> EX <vida restante>", "detail": "Así el gateway rechaza ese access token de inmediato aunque su firma siga vigente." },
+        { "from": "identity", "to": "app", "label": "204 sin contenido", "dashed": true }
+      ]
+    },
+    {
+      "id": "switch-profile",
+      "title": "Cambiar de perfil",
+      "summary": "El perfil activo viaja dentro del token, así que cambiarlo re-emite el access token.",
+      "participants": ["app", "nginx", "gateway", "identity", "db:identity"],
+      "steps": [
+        { "from": "app", "to": "nginx", "label": "POST /api/auth/profiles/:id/activate" },
+        { "from": "nginx", "to": "gateway", "label": "POST /auth/profiles/:id/activate" },
+        { "from": "gateway", "to": "identity", "label": "proxy /auth (público)", "detail": "El gateway no valida aquí: identity protege estas rutas con su propio JwtAuthGuard.", "ref": "POST /auth/profiles/:id/activate" },
+        { "from": "identity", "to": "db:identity", "label": "activa el perfil del usuario", "detail": "Actualiza profiles.is_default." },
+        { "from": "identity", "to": "app", "label": "200 nuevo accessToken + perfiles", "detail": "Desde aquí x-profile-id apunta al perfil nuevo.", "dashed": true }
+      ]
+    },
+    {
+      "id": "feed",
+      "title": "Feed público",
+      "summary": "Se puede navegar sin token: no hay contexto de perfil.",
+      "participants": ["app", "nginx", "gateway", "ministores", "db:ministores"],
+      "steps": [
+        { "from": "app", "to": "nginx", "label": "GET /api/feed" },
+        { "from": "nginx", "to": "gateway", "label": "GET /feed" },
+        { "from": "gateway", "to": "ministores", "label": "proxy /feed (público)", "ref": "GET /feed" },
+        { "from": "ministores", "to": "db:ministores", "label": "productos publicados de tiendas activas" },
+        { "from": "ministores", "to": "app", "label": "200 lista del feed", "dashed": true }
+      ]
+    }
+  ]
+}

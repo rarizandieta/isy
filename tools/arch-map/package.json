@@ -1,0 +1,19 @@
+{
+  "name": "isy-arch-map",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Genera el mapa visual de la arquitectura de Isy leyendo el código y la infraestructura.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node src/build.js",
+    "check": "node src/build.js --check",
+    "smoke": "node test/smoke.mjs",
+    "open": "node src/build.js --open"
+  },
+  "dependencies": {
+    "yaml": "2.9.1"
+  }
+}

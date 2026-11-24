@@ -684,3 +684,242 @@ enum ProductStatus  { draft, published }
 Datos en memoria (`MiniStoreController`): 2 tiendas seed — "Tienda La Esquina" (propia,
 editable) y "Dulce Hogar" (externa, vista de visitante). Pendiente: módulo de BD de Mini
 Tiendas (tablas `mini_stores`, `store_sections`, `store_products`) cuando refinemos el mock.
+
+
+---
+
+## 12. Feature — Perfil de Servicios (Página de Servicios)
+
+Vitrina + sistema de solicitudes para perfiles **Servicios** (tema azul). El reto: albergar
+**cualquier** servicio (belleza, plomería, copias e impresiones, jardinería, carwash…) sin
+modelar cada giro. La respuesta es una estructura **genérica y configurable**.
+
+### 12.1 Idea central: 4 piezas configurables
+
+```
+ServicePage ──< ServiceOffering ──< RequestField          (lo que configura el proveedor)
+                      │
+                      └──< ServiceRequest ──< RequestAnswer / StatusEvent   (lo que genera el cliente)
+```
+
+| Pieza | Para qué sirve | Ejemplo "Impresiones" | Ejemplo "Plomería" |
+|---|---|---|---|
+| **Página** | Identidad, cobertura, horario, pagos, modalidades | Local · Lun–Sáb | A domicilio · 24/7 |
+| **Servicio** | Un ítem del catálogo con su precio | "Impresión de documentos" · $0.05 / página | "Reparación de fugas" · A cotizar |
+| **Campo de solicitud** | Pregunta del formulario del servicio | Archivos, copias, color/B&N, tamaño | Descripción, fotos, dirección, urgencia |
+| **Flujo** | Cómo se contrata | Pedido directo | Con cotización |
+
+Con esto el caso de **impresiones por la app** queda cubierto con un campo tipo
+**Archivos adjuntos**, sin código específico: el cliente adjunta, el proveedor los ve en la
+solicitud. Cualquier giro nuevo es solo otra combinación de campos + flujo.
+
+### 12.2 Flujos de atención (por servicio)
+
+| Flujo | El cliente… | El proveedor… | Uso típico |
+|---|---|---|---|
+| **Con cita** (`booking`) | elige fecha y hora | acepta / rechaza | belleza, clases, carwash |
+| **Con cotización** (`quote`) | describe lo que necesita | envía un precio | plomería, jardinería, diseño |
+| **Pedido directo** (`order`) | envía su pedido | acepta y prepara | impresiones, encargos |
+
+### 12.3 Modelos de datos (mock, en memoria)
+
+```
+ServicePage { id, providerProfileId, name, tagline, description, category,
+              coverSeed, accentColor, isAvailable, schedule, zone,
+              modes:Set<ServiceMode>, payments:Set<PaymentMethod> }
+
+ServiceOffering { id, pageId, name, description, flow:ServiceFlow,
+                  pricing:PricingModel, price?, unit, durationMinutes?,
+                  fields:List<RequestField>, status:ProductStatus,
+                  isFeatured, imageSeed }
+
+RequestField { id, label, type:FieldType, required, hint, options:List<String>,
+               optionExtras:Map<String,double>, isQuantity }
+
+ServiceRequest { id, pageId, offeringId, pageName, offeringName, unit,
+                 clientName, clientIsMe, answers:List<RequestAnswer>,
+                 mode?, scheduledAt?, note, estimate?, quote?,
+                 status:RequestStatus, history:List<StatusEvent>, createdAt }
+
+RequestAnswer { label, type, value, files:List<String> }
+StatusEvent   { status, at, note? }
+
+enum ServiceFlow   { booking, quote, order }
+enum ServiceMode   { inPerson, atClient, online }
+enum PricingModel  { fixed, from, perUnit, quote, free }
+enum FieldType     { text, longText, number, choice, multiChoice, toggle,
+                     date, time, address, file, photo }
+enum RequestStatus { pending, quoted, accepted, inProgress, ready,
+                     completed, rejected, cancelled }
+```
+
+**Estimado** = `(precio + Σ extras de las opciones elegidas) × cantidad`, donde *cantidad* es
+el valor del campo numérico marcado `isQuantity` (1 si no existe). Si el modelo es
+**A cotizar**, no hay estimado.
+
+### 12.4 Ciclo de vida de una solicitud
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: cliente envía
+    pending --> quoted: proveedor envía cotización (flujo quote)
+    pending --> accepted: proveedor acepta (booking / order)
+    pending --> rejected: proveedor rechaza
+    quoted --> accepted: cliente acepta cotización
+    pending --> cancelled: cliente cancela
+    quoted --> cancelled: cliente cancela
+    accepted --> cancelled: cliente cancela
+    accepted --> inProgress: proveedor inicia
+    inProgress --> ready: proveedor marca lista
+    ready --> completed: proveedor completa
+    rejected --> [*]
+    cancelled --> [*]
+    completed --> [*]
+```
+
+### 12.5 Plantillas
+
+Cada plantilla = categoría + modalidades + color sugerido + **servicios de ejemplo en
+borrador** con su formulario. Todo editable.
+
+| Plantilla | Servicios de ejemplo | Campos destacados |
+|---|---|---|
+| Belleza y cuidado personal | Corte de cabello (cita) · Manicure (cita) | estilo deseado, foto de referencia |
+| Plomería y reparaciones | Visita de diagnóstico (cita) · Reparación (cotización) | descripción, fotos, dirección, urgencia |
+| Copias e impresiones | Impresión de documentos (pedido) | **archivos**, copias (cantidad), color/B&N (+extra), tamaño, doble cara, entrega |
+| Jardinería | Mantenimiento de jardín (cotización) | m² (número), servicios (múltiple), dirección, fotos |
+| Lavado de autos | Lavado completo (cita) | tipo de vehículo, extras (+extra), placa |
+| En blanco | — | solo el campo de notas |
+
+### 12.6 Estructura de archivos (en `isy_mocks/lib/`)
+
+```
+models/service_page.dart            # enums + ServicePage, ServiceOffering, RequestField, ServiceRequest…
+data/service_templates.dart         # plantillas (builders de servicios de ejemplo)
+data/service_controller.dart        # páginas, servicios, solicitudes (+ seeds)
+screens/services/
+  service_page_screen.dart          # vitrina (visitante / dueño) + detalle de servicio
+  service_page_editor_screen.dart   # crear (con plantillas) / personalizar página
+  service_offering_editor_screen.dart  # servicio + constructor de formulario + vista previa
+  service_request_screen.dart       # formulario dinámico del cliente (también vista previa)
+  service_requests_screen.dart      # bandeja: recibidas (proveedor) / mis solicitudes (cliente)
+  service_request_detail_screen.dart   # detalle + línea de tiempo + acciones por rol
+```
+
+### 12.7 Pantallas (wireframes)
+
+#### Página de servicios — visitante
+```
+┌───────────────────────────┐
+│ ←  [ portada con acento ] │
+│ [logo]                    │
+│ Copias y Más   ● Disponible│
+│ (Copias e impresiones)    │
+│ “Tu documento, listo hoy” │
+│ 🕒 Lun–Sáb 8:00–19:00     │
+│ 📍 Centro · 2 km          │
+│ [En mi local] [Efectivo]  │
+│ [ 💬 Contactar ]          │
+│ ── Servicios ──           │
+│ ┌───────────────────────┐ │
+│ │ Impresión de docs     │ │
+│ │ Sube tus archivos…    │ │
+│ │ $0.05 / página        │ │
+│ │ [ 🧾 Hacer pedido ]   │ │
+│ └───────────────────────┘ │
+└───────────────────────────┘
+```
+Como **dueño**: botón "Personalizar", acceso a **Solicitudes (n)**, borradores con distintivo
+y FAB **"Servicio"**.
+
+#### Crear página (con plantillas)
+```
+┌───────────────────────────┐
+│ ←  Crear página      ✓    │
+│ EMPIEZA CON UNA PLANTILLA │
+│ [💇 Belleza] [🔧 Plomería]│  chips/tarjetas seleccionables
+│ [🖨 Impresiones] [🌿 Jard]│
+│ [🚗 Carwash] [＋ En blanco]│
+│ “Se agregarán 1 servicio  │
+│  de ejemplo (borrador)”   │
+│ Identidad · giro · acento │
+│ Modalidades · horario     │
+│ Zona · pagos · disponible │
+└───────────────────────────┘
+```
+
+#### Editor de servicio + constructor de formulario
+```
+┌───────────────────────────┐
+│ ←  Nuevo servicio  👁 ✓   │  👁 = vista previa del formulario
+│ Nombre / Descripción      │
+│ ¿CÓMO SE CONTRATA?        │
+│ (Cita)(Cotización)(Pedido)│
+│ PRECIO                    │
+│ [Fijo ▼] [$ ___] [página▼]│
+│ FORMULARIO DEL CLIENTE    │
+│ ⋮⋮ 📎 Archivos  *oblig. ✎🗑│  reordenable
+│ ⋮⋮ #  Copias   cantidad ✎🗑│
+│ ⋮⋮ ◉  Color/B&N +extra  ✎🗑│
+│ [ ＋ Agregar campo ]      │
+│ ☐ Destacar  ☑ Publicar    │
+│ [ Publicar ] [ Borrador ] │
+└───────────────────────────┘
+```
+
+#### Formulario del cliente (dinámico)
+```
+┌───────────────────────────┐
+│ ←  Impresión de documentos│
+│ $0.05 / página · Pedido   │
+│ Archivos a imprimir *     │
+│ [ 📎 Adjuntar archivos ]  │
+│  (📄 tesis.pdf · 2.4 MB ✕)│
+│ Copias *       [ − 2 + ]  │
+│ Tipo   (B/N)(Color +0.15) │
+│ Tamaño (Carta)(Oficio)    │
+│ Doble cara          [ ⬤ ] │
+│ Notas (opcional)          │
+├───────────────────────────┤
+│ Estimado  $8.40  [Enviar] │
+└───────────────────────────┘
+```
+
+#### Bandeja y detalle de solicitud
+```
+Solicitudes recibidas        Detalle
+(Nuevas 2)(En curso)(Cerr.)  ● Nueva
+┌─────────────────────┐      Impresión de documentos · Marta R.
+│🖨 Impresión · Marta │      RESPUESTAS
+│ hace 5 min  [Nueva] │      Archivos: 📄 tesis.pdf
+│ Est. $8.40          │      Copias: 2 · Tipo: B/N
+└─────────────────────┘      LÍNEA DE TIEMPO  ● Nueva  ○ Aceptada …
+                             [ Aceptar ]  [ Rechazar ]
+```
+
+### 12.8 Entradas de navegación
+- **Cuenta** (perfil servicios): tarjeta **"Mi página de servicios"** (ver/crear) y
+  **"Solicitudes recibidas"** con insignia de nuevas.
+- **Cuenta** (todos los perfiles): **"Mis solicitudes"**.
+- **Perfil de tienda** (tipo servicios, con página): botón **"Ver servicios"**.
+
+### 12.9 Decisiones y límites del mock
+- Los archivos adjuntos son **simulados** (se elige de una lista de nombres de ejemplo);
+  en la app real serán uploads a almacenamiento de objetos con URL firmada.
+- El color de acento solo afecta la vitrina; el resto de la app conserva el tema azul.
+- "Simular respuesta del proveedor" existe solo en el mock para recorrer el ciclo.
+- Pendiente para refinar: **variantes** por servicio, **agenda real** con huecos de horario,
+  **pagos** dentro de la app, **reseñas** y **solicitudes recurrentes**.
+
+### 12.10 Mapa requerimiento → implementación
+
+| Requisito | Dónde se cubre |
+|---|---|
+| R16 Página | `service_page_screen.dart`, `service_page_editor_screen.dart` |
+| R17 Plantillas | `service_templates.dart` + selector en `service_page_editor_screen.dart` |
+| R18 Catálogo | `service_offering_editor_screen.dart` + `ServiceController` |
+| R19 Formulario | constructor en `service_offering_editor_screen.dart` |
+| R20 Solicitar | `service_request_screen.dart` |
+| R21 Gestión | `service_requests_screen.dart`, `service_request_detail_screen.dart` |
+| R22 Seguimiento | idem (rol cliente) + `ChatController` para contactar |
+| R23 Navegación | `account_screen.dart`, `store_profile_screen.dart` |

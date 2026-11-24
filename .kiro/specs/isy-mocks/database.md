@@ -324,7 +324,7 @@ store_sections              1 ──── *     store_products   (section_id, o
 | Columna | Tipo | Llave | Nulo | Descripción |
 |---|---|---|---|---|
 | id | serial | PK | no | |
-| seller_profile_id | integer | FK→`profiles`, U | no | Una tienda por perfil vendedor |
+| seller_profile_id | integer | FK→`profiles`, U | no | Una tienda **viva** por perfil vendedor (índice único parcial `uq_mini_stores_seller_profile_live`, `WHERE deleted_at IS NULL`); otro negocio = otro perfil |
 | name | varchar(80) | | no | |
 | tagline | varchar(120) | | sí | Eslogan |
 | description | text | | sí | |
@@ -375,3 +375,146 @@ store_sections              1 ──── *     store_products   (section_id, o
 ### Enumerados (Mini Tiendas)
 `stock_status` (available, sold_out, made_to_order) · `delivery_option` (pickup, delivery,
 shipping) · `payment_method` (cash, transfer, card) · `product_status` (draft, published).
+
+---
+
+## Módulo 3 — Servicios
+
+Página y solicitudes del **perfil servicios**. Diseñado para ser **genérico**: el formulario
+de cada servicio se define como **datos** (`service_request_fields`), no como columnas, de
+modo que un giro nuevo no requiere cambios de esquema.
+
+### Relaciones
+```
+profiles (perfil servicios) 1 ──── 0..1  service_pages
+service_pages               1 ──── *     service_offerings
+service_offerings           1 ──── *     service_request_fields      (formulario configurable)
+service_offerings           1 ──── *     service_requests
+service_requests            1 ──── *     service_request_answers     (snapshot de respuestas)
+service_request_answers     1 ──── *     service_request_files       (adjuntos)
+service_requests            1 ──── *     service_request_events      (línea de tiempo)
+```
+
+#### `service_pages`
+| Columna | Tipo | Llave | Nulo | Descripción |
+|---|---|---|---|---|
+| id | serial | PK | no | |
+| provider_profile_id | integer | FK→`profiles`, U | no | Una página por perfil de servicios |
+| name | varchar(80) | | no | |
+| tagline | varchar(120) | | sí | |
+| description | text | | sí | |
+| category | varchar(60) | | no | Preset o texto libre ("Otro") |
+| cover_url / logo_url | text | | sí | Portada y foto de perfil |
+| accent_color | char(7) | | no | Hex |
+| is_available | bool | | no | Disponible / no disponible (default true) |
+| schedule | varchar(120) | | sí | |
+| zone | varchar(120) | | sí | |
+| modes | service_mode[] | | no | in_person / at_client / online |
+| payment_methods | payment_method[] | | no | Reutiliza el enum de Mini Tiendas |
+
+#### `service_offerings`
+| Columna | Tipo | Llave | Nulo | Descripción |
+|---|---|---|---|---|
+| id | serial | PK | no | |
+| page_id | integer | FK→`service_pages`, IX | no | ON DELETE CASCADE |
+| name | varchar(100) | | no | |
+| description | text | | sí | |
+| flow | enum `service_flow` | | no | booking / quote / order |
+| pricing | enum `pricing_model` | | no | fixed / from / per_unit / quote / free |
+| price | numeric(12,2) | | sí | Nulo si `quote`; 0 si `free` |
+| unit | varchar(24) | | sí | hora, página, m², visita… |
+| duration_minutes | int | | sí | Útil en `booking` |
+| image_url | text | | sí | |
+| is_featured | bool | | no | default false |
+| status | enum `product_status` | | no | draft / published (publicado → Feed) |
+| position | int | | no | Orden en la página |
+| published_at | timestamptz | | sí | |
+
+#### `service_request_fields`  (el formulario configurable)
+| Columna | Tipo | Llave | Nulo | Descripción |
+|---|---|---|---|---|
+| id | serial | PK | no | |
+| offering_id | integer | FK→`service_offerings`, IX | no | ON DELETE CASCADE |
+| label | varchar(80) | | no | Pregunta que ve el cliente |
+| type | enum `field_type` | | no | text, long_text, number, choice, multi_choice, toggle, date, time, address, file, photo |
+| is_required | bool | | no | default false |
+| hint | varchar(120) | | sí | Texto de ayuda |
+| options | jsonb | | sí | `[{"label":"Color","extra":0.15}, …]` para choice / multi_choice |
+| is_quantity | bool | | no | Campo numérico que multiplica el estimado (máx. 1 por servicio) |
+| position | int | | no | Orden en el formulario |
+
+#### `service_requests`
+| Columna | Tipo | Llave | Nulo | Descripción |
+|---|---|---|---|---|
+| id | serial | PK | no | |
+| offering_id | integer | FK→`service_offerings`, IX | no | ON DELETE RESTRICT (se conserva historial) |
+| page_id | integer | FK→`service_pages`, IX | no | Desnormalizado para la bandeja del proveedor |
+| client_profile_id | integer | FK→`profiles`, IX | no | Quien solicita |
+| mode | enum `service_mode` | | sí | Modalidad elegida por el cliente |
+| scheduled_at | timestamptz | | sí | Fecha/hora preferida (`booking`) |
+| note | text | | sí | Notas libres |
+| estimate | numeric(12,2) | | sí | Estimado calculado al enviar |
+| quote | numeric(12,2) | | sí | Precio enviado por el proveedor |
+| status | enum `request_status` | | no | pending, quoted, accepted, in_progress, ready, completed, rejected, cancelled |
+| offering_name / unit | varchar | | no | **Snapshot** para no depender de ediciones posteriores |
+
+#### `service_request_answers`
+| Columna | Tipo | Llave | Nulo | Descripción |
+|---|---|---|---|---|
+| id | serial | PK | no | |
+| request_id | integer | FK→`service_requests`, IX | no | ON DELETE CASCADE |
+| field_id | integer | FK→`service_request_fields` | sí | ON DELETE SET NULL |
+| label | varchar(80) | | no | **Snapshot** de la pregunta |
+| type | enum `field_type` | | no | Snapshot |
+| value | text | | sí | Respuesta serializada |
+
+#### `service_request_files`
+| Columna | Tipo | Llave | Nulo | Descripción |
+|---|---|---|---|---|
+| id | serial | PK | no | |
+| answer_id | integer | FK→`service_request_answers`, IX | no | ON DELETE CASCADE |
+| file_name | varchar(200) | | no | |
+| storage_key | text | | no | Clave en almacenamiento de objetos (URL firmada al descargar) |
+| size_bytes | bigint | | no | |
+| mime_type | varchar(100) | | sí | |
+
+#### `service_request_events`
+| Columna | Tipo | Llave | Nulo | Descripción |
+|---|---|---|---|---|
+| id | serial | PK | no | |
+| request_id | integer | FK→`service_requests`, IX | no | ON DELETE CASCADE |
+| status | enum `request_status` | | no | Estado al que pasó |
+| note | text | | sí | Motivo / comentario |
+| at | timestamptz | | no | |
+
+> Todas las tablas llevan auditoría (`created_at`, `created_by`, `updated_at`, `updated_by`).
+
+### Enumerados (Servicios)
+`service_flow` (booking, quote, order) · `service_mode` (in_person, at_client, online) ·
+`pricing_model` (fixed, from, per_unit, quote, free) · `field_type` (text, long_text,
+number, choice, multi_choice, toggle, date, time, address, file, photo) · `request_status`
+(pending, quoted, accepted, in_progress, ready, completed, rejected, cancelled).
+Reutiliza `payment_method` y `product_status` del Módulo 2.
+
+> **Por qué `options` es `jsonb`:** las opciones con costo extra son pequeñas, siempre se
+> leen junto al campo y no se consultan por separado; una tabla extra no aporta valor.
+
+### 3.x Implementación real (microservicio `servicios`)
+
+Lo anterior es el diseño derivado de los mocks. La implementación está en `backend/servicios`
+(Drizzle, `src/database/schema.ts`; migraciones en `drizzle/`). Diferencias respecto al diseño:
+
+| Tema | Diseño original | Implementación | Por qué |
+|---|---|---|---|
+| `service_pages.provider_profile_id` | único (una página por perfil) | **único** entre las páginas no borradas (índice parcial) | una página por perfil, como una tienda por perfil vendedor; identity permite N perfiles por tipo (nombre único por usuario), así que otro negocio = otro perfil |
+| Dueño de la página | `provider_profile_id` | además `provider_user_id` | impedir que el mismo usuario solicite su propio servicio desde otro perfil |
+| Cliente de la solicitud | `client_profile_id` | `client_user_id` + `client_profile_id` | "Mis solicitudes" es por usuario, sin importar el perfil activo |
+| `client_name` | no existía | `varchar(120)` informativo | identity no propaga el nombre en las cabeceras del gateway |
+| Borrado | cascada / restrict | **borrado lógico** (`deleted_at`) en páginas y servicios | el historial de solicitudes debe seguir legible |
+| `service_request_files` | enlazada a `answer_id` | `answer_id` **y** `request_id`; `data bytea` + `sha256` | adjuntos como BLOB; `request_id` simplifica la autorización de la descarga |
+| `service_request_events` | sin actor | `actor_profile_id` | auditar quién hizo cada cambio de estado |
+| Snapshots en `service_requests` | `offering_name`, `unit` | además `page_name` y `flow` | la solicitud se muestra sin depender de ediciones posteriores |
+| Auditoría | en todas las tablas | igual (`created_at/by`, `updated_at/by`) | — |
+
+Las plantillas (Belleza, Plomería, Impresiones, Jardinería, Carwash, En blanco) viven **en código**
+(`src/catalog/service-templates.ts`), no en la base: no necesitan migración.

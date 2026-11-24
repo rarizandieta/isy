@@ -6,12 +6,14 @@ import '../../core/theme/profile_palettes.dart';
 import '../../data/chat_controller.dart';
 import '../../data/feed_controller.dart';
 import '../../data/mini_store_controller.dart';
+import '../../data/service_controller.dart';
 import '../../models/profile.dart';
 import '../../widgets/profile_avatar.dart';
 import '../../widgets/profile_badge.dart';
 import '../chat/chat_screen.dart';
 import '../feed/post_detail_screen.dart';
 import '../mini_store/mini_store_screen.dart';
+import '../services/service_page_screen.dart';
 
 class StoreProfileScreen extends StatelessWidget {
   final String storeId;
@@ -36,6 +38,8 @@ class StoreProfileScreen extends StatelessWidget {
     final following = feed.isFollowing(store.id);
     final miniStore =
         context.watch<MiniStoreController>().storeForProfile(storeId);
+    final servicePage =
+        context.watch<ServiceController>().pageForProfile(storeId);
 
     return Scaffold(
       appBar: AppBar(title: Text(store.displayName)),
@@ -103,6 +107,23 @@ class StoreProfileScreen extends StatelessWidget {
                         ),
                       ],
                     ),
+                  if (servicePage != null) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                ServicePageScreen(pageId: servicePage.id),
+                          ),
+                        ),
+                        icon: const Icon(Icons.handyman_outlined),
+                        label: const Text('Ver servicios'),
+                      ),
+                    ),
+                  ],
                   if (miniStore != null) ...[
                     const SizedBox(height: 12),
                     SizedBox(

@@ -285,3 +285,192 @@ con un código, para asegurar que la cuenta es mía antes de entrar.
 
 > **Nota de la fase mock:** no hay envío real de correo; se acepta cualquier código de 6
 > dígitos para avanzar.
+
+
+---
+
+# Feature — Perfil de Servicios (Página de Servicios)
+
+> Amplía los Requisitos 6 y 10 para el perfil **Servicios** (tema azul). Define una
+> estructura **genérica y configurable** capaz de albergar cualquier tipo de servicio
+> (belleza, plomería, fotocopias e impresiones, jardinería, carwash, clases, etc.) sin
+> tener que prever cada giro de antemano.
+
+## Principio rector
+
+En lugar de crear una pantalla por cada tipo de servicio, el perfil de servicios se
+compone de **cuatro piezas configurables** que combinadas cubren casi cualquier caso:
+
+1. **Página de servicios** (identidad, cobertura, horario, pagos).
+2. **Servicios ofrecidos** (catálogo, cada uno con su modelo de precio).
+3. **Formulario de solicitud personalizable** por servicio (el proveedor decide qué
+   le pregunta al cliente, incluido **adjuntar archivos**).
+4. **Flujo de atención** por servicio: **con cita**, **con cotización** o **pedido directo**.
+
+Las **plantillas** aceleran el arranque (Belleza, Plomería, Impresiones…) pero todo lo que
+traen es editable, y existe siempre una plantilla **"En blanco"** para giros no previstos.
+
+### Glosario adicional
+- **Página de servicios**: vitrina pública de un perfil de servicios (análoga a la Mini Tienda).
+- **Servicio ofrecido**: cada ítem del catálogo (ej. "Corte de cabello", "Impresión de documentos").
+- **Campo de solicitud**: pregunta del formulario que llena el cliente (texto, opciones, fecha, archivo…).
+- **Solicitud**: lo que envía el cliente para contratar un servicio; recorre un ciclo de estados.
+- **Flujo de atención**: forma de contratar un servicio — con cita, con cotización o pedido directo.
+
+---
+
+## Requisito 16 — Página de servicios
+
+**Historia de usuario:** Como proveedor de servicios, quiero tener una página propia y
+personalizable, para presentar lo que ofrezco y cómo trabajo.
+
+**Criterios de aceptación:**
+1. CUANDO el perfil de servicios activo no tenga página, EL SISTEMA DEBERÁ ofrecer "Crear mi
+   página de servicios" desde **Cuenta**.
+2. EL SISTEMA DEBERÁ permitir configurar: nombre, eslogan, descripción, **categoría**
+   (presets + "Otro" libre), foto de portada y de perfil (placeholders), **color de acento**,
+   horario, zona de cobertura y **métodos de pago**.
+3. EL SISTEMA DEBERÁ permitir indicar las **modalidades** de atención: *en mi local*, *a
+   domicilio* y/o *en línea* (selección múltiple).
+4. EL SISTEMA DEBERÁ permitir marcar la página como **Disponible / No disponible**.
+5. CUANDO un visitante abra la página, EL SISTEMA DEBERÁ mostrar identidad, modalidades,
+   cobertura, pagos y la lista de servicios **publicados**, con botón **Contactar**.
+6. CUANDO el dueño abra su página, EL SISTEMA DEBERÁ mostrar además los servicios en
+   **borrador**, acceso a "Personalizar", "Solicitudes" y un botón para agregar servicios.
+7. EL SISTEMA DEBERÁ permitir que un mismo usuario tenga **varias páginas**: una por perfil
+   de servicios (un usuario puede tener N perfiles de servicios, con nombres únicos). Un perfil
+   tiene a lo sumo una página.
+
+---
+
+## Requisito 17 — Plantillas de servicio
+
+**Historia de usuario:** Como proveedor, quiero empezar desde una plantilla de mi giro, para
+no armar todo desde cero, y poder cambiarlo después.
+
+**Criterios de aceptación:**
+1. CUANDO el usuario cree su página, EL SISTEMA DEBERÁ mostrar plantillas: **Belleza y
+   cuidado personal**, **Plomería y reparaciones**, **Copias e impresiones**, **Jardinería**,
+   **Lavado de autos** y **En blanco**.
+2. CUANDO el usuario elija una plantilla, EL SISTEMA DEBERÁ precargar categoría, modalidades,
+   color sugerido y **servicios de ejemplo en estado borrador**, cada uno con su flujo,
+   modelo de precio y formulario.
+3. EL SISTEMA DEBERÁ permitir editar, eliminar o agregar todo lo que trae la plantilla.
+4. EL SISTEMA DEBERÁ ofrecer la plantilla **"En blanco"** para giros no contemplados; con
+   ella el proveedor define libremente su categoría ("Otro") y sus servicios.
+
+---
+
+## Requisito 18 — Servicios ofrecidos (catálogo)
+
+**Historia de usuario:** Como proveedor, quiero publicar cada servicio con su forma de
+cobro, para que el cliente sepa qué incluye y cuánto cuesta.
+
+**Criterios de aceptación:**
+1. EL SISTEMA DEBERÁ permitir crear, editar y eliminar servicios (con confirmación al eliminar).
+2. CADA servicio DEBERÁ tener: nombre, descripción, **flujo de atención**, **modelo de
+   precio**, unidad, duración estimada (opcional), destacado y **estado de publicación**
+   (Publicado / Borrador).
+3. EL SISTEMA DEBERÁ soportar los modelos de precio: **Fijo**, **Desde**, **Por unidad**
+   (hora, página, m², visita…), **A cotizar** y **Gratis**.
+4. EL SISTEMA DEBERÁ permitir elegir la unidad entre un listado común o escribir una propia.
+5. CUANDO un servicio pase a **Publicado** por primera vez, EL SISTEMA DEBERÁ anunciarlo
+   automáticamente en el **Feed** (igual que los productos de la Mini Tienda).
+6. EL SISTEMA DEBERÁ ocultar los borradores a los visitantes.
+
+---
+
+## Requisito 19 — Formulario de solicitud personalizable
+
+**Historia de usuario:** Como proveedor, quiero decidir qué información necesito del
+cliente para cada servicio, para recibir solicitudes completas (por ejemplo, los archivos
+a imprimir).
+
+**Criterios de aceptación:**
+1. CADA servicio DEBERÁ tener un **constructor de formulario** donde el proveedor agregue,
+   edite, elimine y **reordene** campos.
+2. EL SISTEMA DEBERÁ ofrecer los tipos de campo: **texto corto**, **texto largo**,
+   **número**, **opción única**, **opción múltiple**, **sí / no**, **fecha**, **hora**,
+   **dirección**, **archivos adjuntos** y **fotos**.
+3. CADA campo DEBERÁ permitir: etiqueta, texto de ayuda y **obligatorio** sí/no.
+4. EN los campos de opciones, EL SISTEMA DEBERÁ permitir definir las opciones y un **costo
+   extra** opcional por opción (ej. "Color +$0.10 por página").
+5. EN los campos numéricos, EL SISTEMA DEBERÁ permitir marcarlo como **cantidad** para
+   calcular el estimado (ej. número de copias). Solo un campo por servicio puede ser cantidad.
+6. EL SISTEMA DEBERÁ ofrecer una **vista previa** del formulario tal como lo verá el cliente.
+7. EL SISTEMA DEBERÁ incluir siempre, sin configurarlo, un campo de **notas** opcional.
+
+---
+
+## Requisito 20 — Solicitar un servicio (cliente)
+
+**Historia de usuario:** Como cliente, quiero pedir un servicio llenando un formulario
+claro, para que el proveedor tenga todo lo necesario.
+
+**Criterios de aceptación:**
+1. CUANDO el cliente toque un servicio publicado, EL SISTEMA DEBERÁ mostrar su detalle
+   (descripción, precio, duración, flujo) y el botón de acción acorde al flujo:
+   **Agendar cita**, **Pedir cotización** o **Hacer pedido**.
+2. CUANDO el cliente abra el formulario, EL SISTEMA DEBERÁ renderizar los campos definidos
+   por el proveedor según su tipo.
+3. EN servicios **con cita**, EL SISTEMA DEBERÁ pedir fecha y hora preferidas.
+4. DONDE el servicio admita varias modalidades, EL SISTEMA DEBERÁ pedir cuál prefiere el cliente.
+5. EN campos de **archivos** y **fotos**, EL SISTEMA DEBERÁ permitir adjuntar y quitar
+   archivos (simulado en el mock) mostrando nombre y tamaño.
+6. MIENTRAS el servicio tenga precio calculable, EL SISTEMA DEBERÁ mostrar un **estimado**
+   que se actualiza al cambiar la cantidad y las opciones con costo extra.
+7. SI faltan campos obligatorios, ENTONCES EL SISTEMA DEBERÁ marcarlos en línea y no enviar.
+8. CUANDO el cliente envíe la solicitud, EL SISTEMA DEBERÁ crearla en estado **Nueva** y
+   abrir su seguimiento.
+9. EL SISTEMA DEBERÁ impedir que el dueño solicite sus propios servicios.
+
+---
+
+## Requisito 21 — Gestión de solicitudes (proveedor)
+
+**Historia de usuario:** Como proveedor, quiero recibir y atender solicitudes ordenadas
+por estado, para organizar mi trabajo.
+
+**Criterios de aceptación:**
+1. EL SISTEMA DEBERÁ mostrar una bandeja de **Solicitudes recibidas** con filtros
+   **Nuevas / En curso / Cerradas** y un contador de nuevas en el acceso de **Cuenta**.
+2. CADA solicitud DEBERÁ mostrar servicio, cliente, respuestas del formulario, archivos
+   adjuntos, fecha/hora preferida, estimado y línea de tiempo de estados.
+3. EL SISTEMA DEBERÁ modelar el ciclo de estados:
+   `Nueva → (Cotizada) → Aceptada → En proceso → Lista → Completada`, con salidas
+   **Rechazada** (proveedor) y **Cancelada** (cliente).
+4. EN el flujo **con cotización**, EL SISTEMA DEBERÁ permitir al proveedor **enviar un
+   precio** que pasa la solicitud a *Cotizada*.
+5. EN los flujos **con cita** y **pedido directo**, EL SISTEMA DEBERÁ permitir **Aceptar**
+   directamente la solicitud.
+6. EL SISTEMA DEBERÁ mostrar al proveedor únicamente las acciones válidas para el estado actual.
+7. EL SISTEMA DEBERÁ permitir **Rechazar** una solicitud nueva con un motivo opcional.
+
+---
+
+## Requisito 22 — Seguimiento del cliente
+
+**Historia de usuario:** Como cliente, quiero ver el estado de mis solicitudes y responder
+cotizaciones, para saber en qué va mi servicio.
+
+**Criterios de aceptación:**
+1. EL SISTEMA DEBERÁ ofrecer **Mis solicitudes** en **Cuenta** con filtros por estado.
+2. CUANDO una solicitud esté *Cotizada*, EL SISTEMA DEBERÁ permitir **Aceptar cotización**
+   o **Cancelar**.
+3. MIENTRAS la solicitud no esté cerrada, EL SISTEMA DEBERÁ permitir **Cancelar** (con confirmación).
+4. EL SISTEMA DEBERÁ permitir **Contactar** al proveedor por chat desde el detalle.
+5. DONDE se esté en el mock, EL SISTEMA DEBERÁ ofrecer "Simular respuesta del proveedor"
+   para recorrer el ciclo completo sin cambiar de perfil.
+
+---
+
+## Requisito 23 — Descubrimiento y navegación
+
+**Criterios de aceptación:**
+1. CUANDO un visitante abra el perfil de un servicio que tenga página, EL SISTEMA DEBERÁ
+   mostrar el botón **"Ver servicios"**.
+2. CUANDO el perfil activo sea de servicios, **Cuenta** DEBERÁ mostrar "Mi página de
+   servicios" y "Solicitudes recibidas".
+3. EL SISTEMA DEBERÁ mostrar "Mis solicitudes" en **Cuenta** para cualquier perfil.
+4. EL SISTEMA DEBERÁ aplicar el **tema azul** del perfil de servicios en el chrome de la app,
+   y el **color de acento** de la página únicamente en su vitrina (portada, precios, botones).
