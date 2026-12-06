@@ -222,3 +222,24 @@ requisitos que cubre. El objetivo es un prototipo que levante en Chrome (web) co
   - [ ] 34.2 `order_detail_screen.dart` con timeline visual de estados
   - [ ] 34.3 `notifications_screen.dart` y conexión a la barra de navegación de `home_shell.dart`
   - _Requisitos: R30, R31_
+
+## Backend `shopping` (microservicio de Compras)
+
+> Código en `backend/shopping` (ver su README). Rehecho sobre la rama `feature/shopping-service`
+> con el patrón de `servicios` (Drizzle, migraciones al arrancar, identidad del gateway). Verificado de
+> extremo a extremo por el gateway con usuarios, tienda y productos reales (75 comprobaciones).
+
+- [x] 35. Servicio y base de datos
+  - [x] 35.1 Base `shopping` creada por el propio servicio al arrancar + migración `0000_init_shopping`
+  - [x] 35.2 Tablas `buyer_addresses`, `carts`, `cart_items`, `orders`, `order_items`, `order_events`
+  - [x] 35.3 Conexión en gateway (`/addresses`, `/carts`, `/orders`, protegidas), docker-compose, `init.sql`
+- [x] 36. Autorización con el gateway: comprador (`buyer`) dueño por `x-user-id`; vendedor (`seller`) por `seller_profile_id`; lo ajeno = 404
+- [x] 37. Direcciones (R28): CRUD, una predeterminada por usuario (índice parcial), coordenadas válidas
+- [x] 38. Carritos por tienda (R27): uno activo por tienda, precio/stock/estado consultados a ministores
+- [x] 39. Checkout (R29): revalidación completa, `expectedTotal`, tarifas del servidor, transacción con bloqueo, `Idempotency-Key`, snapshots
+- [x] 40. Pedidos (R30): bandejas comprador/vendedor con `counts`, detalle con `allowedActions`, máquina de estados por rol
+- [ ] 41. Pendiente / siguientes pasos
+  - [x] 41.1 Pantallas en `mobile/` (comprador: explorar, carrito, checkout, pedidos; vendedor: bandeja de pedidos)
+  - [ ] 41.2 Notificaciones de compra (R31): el backend aún no las genera
+  - [ ] 41.3 Impedir que un usuario compre en su propia tienda (ministores no guarda el usuario dueño)
+  - _Requisitos: R27, R28, R29, R30_

@@ -571,6 +571,53 @@ class TemplateCatalog {
 
 // ---------------------------------------------------------------- feed
 
+/// Página dueña de un servicio del feed (equivale a `store` en el feed de
+/// productos): nombre, color, zona y las imágenes de identidad.
+class ServiceFeedPageRef {
+  const ServiceFeedPageRef({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.accentColor,
+    this.zone,
+    this.logoUrl,
+    this.coverUrl,
+  });
+
+  final int id;
+  final String name;
+  final String category;
+  final String accentColor;
+  final String? zone;
+  final String? logoUrl;
+  final String? coverUrl;
+
+  factory ServiceFeedPageRef.fromJson(Map<String, dynamic> j) => ServiceFeedPageRef(
+        id: _toInt(j['id']) ?? 0,
+        name: (j['name'] ?? '').toString(),
+        category: (j['category'] ?? '').toString(),
+        accentColor: (j['accentColor'] ?? '#1E88E5').toString(),
+        zone: j['zone'] as String?,
+        logoUrl: j['logoUrl'] as String?,
+        coverUrl: j['coverUrl'] as String?,
+      );
+}
+
+/// Página del feed de servicios (misma forma que el feed de productos).
+class ServiceFeedPage {
+  const ServiceFeedPage({required this.items, required this.total});
+  final List<ServiceFeedItem> items;
+  final int total;
+
+  factory ServiceFeedPage.fromJson(Map<String, dynamic> j) => ServiceFeedPage(
+        items: (j['items'] as List? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(ServiceFeedItem.fromJson)
+            .toList(),
+        total: _toInt(j['total']) ?? 0,
+      );
+}
+
 class ServiceFeedItem {
   const ServiceFeedItem({
     required this.offeringId,
@@ -585,7 +632,12 @@ class ServiceFeedItem {
     this.price,
     required this.unit,
     this.durationMinutes,
+    this.isFeatured = false,
+    required this.page,
   });
+
+  final bool isFeatured;
+  final ServiceFeedPageRef page;
 
   final int offeringId;
   final int pageId;
@@ -613,6 +665,15 @@ class ServiceFeedItem {
         price: _toDouble(j['price']),
         unit: (j['unit'] ?? 'servicio').toString(),
         durationMinutes: _toInt(j['durationMinutes']),
+        isFeatured: j['isFeatured'] == true,
+        page: j['page'] is Map<String, dynamic>
+            ? ServiceFeedPageRef.fromJson(j['page'] as Map<String, dynamic>)
+            : ServiceFeedPageRef(
+                id: _toInt(j['pageId']) ?? 0,
+                name: (j['pageName'] ?? '').toString(),
+                category: (j['category'] ?? '').toString(),
+                accentColor: (j['accentColor'] ?? '#1E88E5').toString(),
+              ),
       );
 
   String priceLabel(String Function(double) format) => ServiceOffering(

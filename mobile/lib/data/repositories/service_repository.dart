@@ -18,7 +18,7 @@ abstract class ServiceRepository {
   Future<Result<ServiceOffering>> setOfferingStatus(int pageId, int offeringId, {required bool published});
   Future<Result<void>> deleteOffering(int pageId, int offeringId);
 
-  Future<Result<List<ServiceFeedItem>>> listFeed({int limit, int offset});
+  Future<Result<ServiceFeedPage>> listFeed({int limit, int offset});
 
   Future<Result<ServiceRequestDetail>> createRequest(RequestDraft draft);
   Future<Result<RequestListPage>> listMyRequests({required RequestGroup group});

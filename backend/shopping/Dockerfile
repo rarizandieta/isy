@@ -24,6 +24,9 @@ WORKDIR /app
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/package.json ./package.json
+# Las migraciones SQL se aplican AL ARRANCAR con el migrator programático de
+# drizzle-orm (drizzle-kit NO se necesita en ejecución).
+COPY --from=builder /app/drizzle ./drizzle
 
-EXPOSE 3003
+EXPOSE 3004
 CMD ["node", "dist/main.js"]

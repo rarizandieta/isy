@@ -17,7 +17,9 @@ import {
   StoreStatus,
 } from '../domain/ministores.enums.js';
 import { AuditLogEntity } from '../infrastructure/entities/audit-log.entity.js';
+import { CoverageSectorEntity } from '../infrastructure/entities/coverage-sector.entity.js';
 import { CoverageZoneEntity } from '../infrastructure/entities/coverage-zone.entity.js';
+import { MiniStoreCoverageSectorEntity } from '../infrastructure/entities/mini-store-coverage-sector.entity.js';
 import { MiniStoreCoverageZoneEntity } from '../infrastructure/entities/mini-store-coverage-zone.entity.js';
 import { MiniStoreDeliveryOptionEntity } from '../infrastructure/entities/mini-store-delivery-option.entity.js';
 import { MiniStorePaymentMethodEntity } from '../infrastructure/entities/mini-store-payment-method.entity.js';
@@ -57,8 +59,10 @@ export interface CreateStoreInput extends ActorContext {
   status?: StoreStatus;
   deliveryOptions?: DeliveryOption[];
   paymentMethods?: PaymentMethod[];
-  /** Ids de zonas de cobertura (catálogo coverage_zones). */
+  /** Ids de condados cubiertos COMPLETOS (catálogo coverage_zones). */
   coverageZoneIds?: number[];
+  /** Ids de sectores cubiertos de forma individual (catálogo coverage_sectors). */
+  coverageSectorIds?: number[];
 }
 
 export interface UpdateStoreInput extends ActorContext {
@@ -82,8 +86,10 @@ export interface UpdateStoreInput extends ActorContext {
   status?: StoreStatus;
   deliveryOptions?: DeliveryOption[];
   paymentMethods?: PaymentMethod[];
-  /** undefined = no cambia; [] limpia; lista = reemplaza las zonas de cobertura. */
+  /** undefined = no cambia; [] limpia; lista = reemplaza los condados cubiertos completos. */
   coverageZoneIds?: number[];
+  /** undefined = no cambia; [] limpia; lista = reemplaza los sectores cubiertos individualmente. */
+  coverageSectorIds?: number[];
 }
 
 export interface CreateStoreProductInput extends ActorContext {
@@ -236,6 +242,10 @@ export class MinistoresService {
     private readonly coverageZoneRepository: Repository<CoverageZoneEntity>,
     @InjectRepository(MiniStoreCoverageZoneEntity, 'ministores')
     private readonly storeCoverageZoneRepository: Repository<MiniStoreCoverageZoneEntity>,
+    @InjectRepository(CoverageSectorEntity, 'ministores')
+    private readonly coverageSectorRepository: Repository<CoverageSectorEntity>,
+    @InjectRepository(MiniStoreCoverageSectorEntity, 'ministores')
+    private readonly storeCoverageSectorRepository: Repository<MiniStoreCoverageSectorEntity>,
     private readonly mediaService: MediaService,
   ) {}
 
@@ -246,12 +256,25 @@ export class MinistoresService {
     });
   }
 
-  /** Catálogo de zonas de cobertura (ubicaciones fijas con coordenadas). */
+  /**
+   * Catálogo de condados (ubicaciones fijas con coordenadas), cada uno con sus
+   * sectores (con el polígono para resaltarlos en el mapa).
+   */
   async listCoverageZones() {
-    return this.coverageZoneRepository.find({
+    const zones = await this.coverageZoneRepository.find({
       where: { isActive: true },
       order: { name: 'ASC' },
     });
+    const sectors = zones.length
+      ? await this.coverageSectorRepository.find({
+          where: { zoneId: In(zones.map((z) => z.id)), isActive: true },
+          order: { position: 'ASC' },
+        })
+      : [];
+    return zones.map((zone) => ({
+      ...zone,
+      sectors: sectors.filter((s) => s.zoneId === zone.id),
+    }));
   }
 
   async createCategory(input: CreateStoreCategoryInput) {
@@ -454,7 +477,7 @@ export class MinistoresService {
       deliveryOptions: input.deliveryOptions,
       paymentMethods: input.paymentMethods,
     });
-    await this.replaceCoverageZones(store.id, input.coverageZoneIds);
+    await this.replaceCoverage(store.id, input.coverageZoneIds, input.coverageSectorIds);
 
     await this.insertAuditLog({
       entityName: 'mini_stores',
@@ -608,7 +631,7 @@ export class MinistoresService {
       deliveryOptions: input.deliveryOptions,
       paymentMethods: input.paymentMethods,
     });
-    await this.replaceCoverageZones(store.id, input.coverageZoneIds);
+    await this.replaceCoverage(store.id, input.coverageZoneIds, input.coverageSectorIds);
 
     await this.insertAuditLog({
       entityName: 'mini_stores',
@@ -671,13 +694,34 @@ export class MinistoresService {
           order: { name: 'ASC' },
         })
       : [];
+    const sectorLinks = await this.storeCoverageSectorRepository.find({
+      where: { storeId: store.id },
+    });
+    const sectorRows = sectorLinks.length
+      ? await this.coverageSectorRepository.find({
+          where: { id: In(sectorLinks.map((link) => link.sectorId)) },
+          order: { zoneId: 'ASC', position: 'ASC' },
+        })
+      : [];
+    const sectorZones = sectorRows.length
+      ? await this.coverageZoneRepository.find({
+          where: { id: In([...new Set(sectorRows.map((s) => s.zoneId))]) },
+        })
+      : [];
+    const coverageSectors = sectorRows.map((s) => ({
+      ...s,
+      zoneName: sectorZones.find((z) => z.id === s.zoneId)?.name ?? null,
+    }));
 
     return {
       ...store,
       category,
       delivery_options: deliveryOptions.map((item) => item.option),
       payment_methods: paymentMethods.map((item) => item.method),
+      /** Condados cubiertos COMPLETOS (incluye sectores que se agreguen después). */
       coverageZones,
+      /** Sectores cubiertos individualmente (de condados no cubiertos completos). */
+      coverageSectors,
     };
   }
 
@@ -1285,6 +1329,48 @@ export class MinistoresService {
       await this.storeCoverageZoneRepository.save(
         unique.map((zoneId) => ({ storeId, zoneId: String(zoneId) })),
       );
+    }
+  }
+
+  /**
+   * Reemplaza la cobertura de la tienda: condados completos (`zoneIds`) y sectores sueltos
+   * (`sectorIds`). `undefined` no toca esa parte. Regla: si un condado está cubierto completo,
+   * sus sectores individuales se descartan (ya están incluidos, y así un sector nuevo del
+   * condado entra solo). Valida que los ids existan en el catálogo.
+   */
+  private async replaceCoverage(storeId: string, zoneIds?: number[], sectorIds?: number[]) {
+    await this.replaceCoverageZones(storeId, zoneIds);
+    if (sectorIds === undefined && zoneIds === undefined) return;
+
+    // Condados completos vigentes (los recién guardados, o los que ya tenía la tienda).
+    const fullZones = new Set(
+      (await this.storeCoverageZoneRepository.find({ where: { storeId } })).map((l) => l.zoneId),
+    );
+
+    let wanted: string[];
+    if (sectorIds !== undefined) {
+      wanted = [...new Set(sectorIds)].map(String);
+      if (wanted.length > 0) {
+        const found = await this.coverageSectorRepository.find({
+          where: { id: In(wanted), isActive: true },
+        });
+        if (found.length !== wanted.length) {
+          throw new BadRequestException('One or more coverageSectorIds are invalid');
+        }
+        wanted = found.filter((s) => !fullZones.has(s.zoneId)).map((s) => s.id);
+      }
+    } else {
+      // Solo cambió el condado: quita los sectores que quedaron incluidos en un condado completo.
+      const current = await this.storeCoverageSectorRepository.find({ where: { storeId } });
+      const sectors = current.length
+        ? await this.coverageSectorRepository.find({ where: { id: In(current.map((c) => c.sectorId)) } })
+        : [];
+      wanted = sectors.filter((s) => !fullZones.has(s.zoneId)).map((s) => s.id);
+    }
+
+    await this.storeCoverageSectorRepository.delete({ storeId });
+    if (wanted.length > 0) {
+      await this.storeCoverageSectorRepository.save(wanted.map((sectorId) => ({ storeId, sectorId })));
     }
   }
 

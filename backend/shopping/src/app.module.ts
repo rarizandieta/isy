@@ -1,47 +1,18 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { GatewayAuthGuard } from './common/gateway-auth.guard.js';
+import { validateEnv } from './config/env.validation.js';
+import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health.controller.js';
-import { BuyerAddressEntity } from './modules/shopping/infrastructure/entities/buyer-address.entity.js';
-import { CartEntity } from './modules/shopping/infrastructure/entities/cart.entity.js';
-import { CartItemEntity } from './modules/shopping/infrastructure/entities/cart-item.entity.js';
-import { OrderEntity } from './modules/shopping/infrastructure/entities/order.entity.js';
-import { OrderItemEntity } from './modules/shopping/infrastructure/entities/order-item.entity.js';
-import { OrderPaymentEntity } from './modules/shopping/infrastructure/entities/order-payment.entity.js';
-import { OrderStatusHistoryEntity } from './modules/shopping/infrastructure/entities/order-status-history.entity.js';
-import { AuditLogEntity } from './modules/shopping/infrastructure/entities/audit-log.entity.js';
-import { ShoppingModule } from './modules/shopping/shopping.module.js';
+import { ShoppingModule } from './shopping.module.js';
 
 @Module({
-  imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      envFilePath: [
-        `.env.${process.env.NODE_ENV ?? 'development'}`,
-        '.env',
-      ],
-    }),
-    TypeOrmModule.forRootAsync({
-      name: 'shopping',
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        type: 'postgres',
-        url: configService.getOrThrow<string>('DATABASE_URL'),
-        entities: [
-          BuyerAddressEntity,
-          CartEntity,
-          CartItemEntity,
-          OrderEntity,
-          OrderItemEntity,
-          OrderPaymentEntity,
-          OrderStatusHistoryEntity,
-          AuditLogEntity,
-        ],
-        synchronize: false,
-      }),
-    }),
-    ShoppingModule,
-  ],
+  imports: [ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }), DatabaseModule, ShoppingModule],
   controllers: [HealthController],
+  providers: [
+    // Autorización por contexto del gateway en TODAS las rutas (salvo las marcadas @Public()).
+    { provide: APP_GUARD, useClass: GatewayAuthGuard },
+  ],
 })
 export class AppModule {}

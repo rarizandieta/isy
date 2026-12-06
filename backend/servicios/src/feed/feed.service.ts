@@ -1,10 +1,26 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import { DRIZZLE } from '../database/database.constants.js';
 import type { Database } from '../database/database.module.js';
 import type { PricingModel, ServiceFlow } from '../database/schema.js';
 import { serviceOfferings, servicePages } from '../database/schema.js';
+import { imageUrl } from '../catalog/views.js';
 import { toNumber } from '../domain/pricing.js';
+
+/**
+ * Referencia ligera de la página dueña del servicio, para pintar el encabezado y la
+ * imagen de la tarjeta (equivale a `store` en el feed de ministores).
+ */
+export interface FeedPageRef {
+  id: number;
+  name: string;
+  category: string;
+  accentColor: string;
+  zone: string | null;
+  /** URL relativa pública (`/service-images/:id`) o null. */
+  logoUrl: string | null;
+  coverUrl: string | null;
+}
 
 export interface FeedItem {
   offeringId: number;
@@ -21,11 +37,15 @@ export interface FeedItem {
   price: number | null;
   unit: string;
   durationMinutes: number | null;
+  isFeatured: boolean;
   publishedAt: string | null;
+  page: FeedPageRef;
 }
 
+/** Misma forma que el feed de ministores: `total` permite saber si hay más páginas. */
 export interface FeedPage {
   items: FeedItem[];
+  total: number;
   limit: number;
   offset: number;
 }
@@ -41,21 +61,28 @@ export class FeedService {
    * Expone solo datos públicos: nada de solicitudes, clientes ni identidades de usuario.
    */
   async list(limit: number, offset: number): Promise<FeedPage> {
-    const rows = await this.db
-      .select({ o: serviceOfferings, p: servicePages })
-      .from(serviceOfferings)
-      .innerJoin(servicePages, eq(servicePages.id, serviceOfferings.pageId))
-      .where(
-        and(
-          eq(serviceOfferings.status, 'published'),
-          isNull(serviceOfferings.deletedAt),
-          isNull(servicePages.deletedAt),
-          eq(servicePages.isAvailable, true),
-        ),
-      )
-      .orderBy(sql`${serviceOfferings.publishedAt} desc nulls last`, desc(serviceOfferings.id))
-      .limit(limit)
-      .offset(offset);
+    const visible = and(
+      eq(serviceOfferings.status, 'published'),
+      isNull(serviceOfferings.deletedAt),
+      isNull(servicePages.deletedAt),
+      eq(servicePages.isAvailable, true),
+    );
+
+    const [rows, [{ total }]] = await Promise.all([
+      this.db
+        .select({ o: serviceOfferings, p: servicePages })
+        .from(serviceOfferings)
+        .innerJoin(servicePages, eq(servicePages.id, serviceOfferings.pageId))
+        .where(visible)
+        .orderBy(sql`${serviceOfferings.publishedAt} desc nulls last`, desc(serviceOfferings.id))
+        .limit(limit)
+        .offset(offset),
+      this.db
+        .select({ total: count() })
+        .from(serviceOfferings)
+        .innerJoin(servicePages, eq(servicePages.id, serviceOfferings.pageId))
+        .where(visible),
+    ]);
 
     return {
       items: rows.map(({ o, p }) => ({
@@ -73,8 +100,19 @@ export class FeedService {
         price: toNumber(o.price),
         unit: o.unit,
         durationMinutes: o.durationMinutes,
+        isFeatured: o.isFeatured,
         publishedAt: o.publishedAt?.toISOString() ?? null,
+        page: {
+          id: p.id,
+          name: p.name,
+          category: p.category,
+          accentColor: p.accentColor,
+          zone: p.zone,
+          logoUrl: imageUrl(p.logoImageId),
+          coverUrl: imageUrl(p.coverImageId),
+        },
       })),
+      total: Number(total),
       limit,
       offset,
     };

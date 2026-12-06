@@ -31,6 +31,7 @@ services:
       IDENTITY_URL: "http://identity:3001"
       MINISTORES_URL: "http://ministores:3002"
       SERVICIOS_URL: "http://servicios:3003"
+      SHOPPING_URL: "http://shopping:3004"
       REDIS_URL: "redis://redis:6379"
       JWT_SECRET: "dev-secret-change-me"   # DEV ONLY (HS256): el gateway valida el access por firma.
       # Prod: migrar a RS256 -> el gateway solo lleva JWT_PUBLIC_KEY (clave pública), nunca el secreto.
@@ -38,6 +39,7 @@ services:
       - identity
       - ministores
       - servicios
+      - shopping
       - redis
     networks: [isy-net]
 
@@ -100,6 +102,29 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    networks: [isy-net]
+
+  shopping:
+    build:
+      context: ./backend/shopping
+      dockerfile: Dockerfile
+    environment:
+      PORT: "3004"
+      # Al arrancar, el servicio CREA la base `shopping` si no existe y aplica sus migraciones.
+      DATABASE_URL: "postgres://isy:isy@postgres:5432/shopping"
+      # ministores por la red interna: fuente de verdad de precios, stock, estado de la
+      # tienda y opciones de entrega/pago. La app nunca fija precios.
+      MINISTORES_URL: "http://ministores:3002"
+      # Tarifas de envío (quetzales) que cobra el servidor.
+      DELIVERY_FEE: "15.00"
+      SHIPPING_FEE: "30.00"
+      # Igual que servicios: no lee el JWT, confía en las cabeceras del gateway, así que su
+      # puerto NO se publica al host (ni en dev): siempre se entra por el gateway.
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ministores:
+        condition: service_started
     networks: [isy-net]
 
   postgres:

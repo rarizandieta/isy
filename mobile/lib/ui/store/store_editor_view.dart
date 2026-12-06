@@ -1,18 +1,16 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/errors/error_mapper.dart';
 import '../../core/result.dart';
 import '../../data/repositories/store_repository.dart';
-import '../../domain/models/coverage_zone.dart';
 import '../../domain/models/mini_store.dart';
 import '../../domain/models/store_section.dart';
+import 'coverage_picker.dart';
 import 'store_editor_view_model.dart';
 import 'store_ui.dart';
 
@@ -77,6 +75,8 @@ class _StoreEditorScreenState extends State<_StoreEditorScreen> {
   int? _categoryId;
   // Ids de las zonas de cobertura marcadas (catálogo fijo).
   Set<int> _coverageZoneIds = {};
+  // Sectores sueltos (de condados que no se cubren completos).
+  Set<int> _coverageSectorIds = {};
   late String _accent;
   late bool _isOpen;
   late Set<String> _delivery;
@@ -111,6 +111,7 @@ class _StoreEditorScreenState extends State<_StoreEditorScreen> {
     _payments = {...?e?.paymentMethods};
     if (_payments.isEmpty) _payments = {'cash'};
     _coverageZoneIds = {...?e?.coverageZones.map((z) => z.id)};
+    _coverageSectorIds = {...?e?.coverageSectors.map((s) => s.id)};
     _existingLogoUrl = e?.logoUrl;
     _existingCoverUrl = e?.coverUrl;
   }
@@ -148,7 +149,9 @@ class _StoreEditorScreenState extends State<_StoreEditorScreen> {
       status: 'active',
       deliveryOptions: _delivery.isEmpty ? const ['pickup'] : _delivery.toList(),
       paymentMethods: _payments.isEmpty ? const ['cash'] : _payments.toList(),
-      coverageZoneIds: _coverageZoneIds.toList(),
+      // La cobertura solo aplica con entrega a domicilio; sin ella se limpia.
+      coverageZoneIds: _delivery.contains('delivery') ? _coverageZoneIds.toList() : const [],
+      coverageSectorIds: _delivery.contains('delivery') ? _coverageSectorIds.toList() : const [],
       setCoverageZones: true,
       // Solo enviamos la imagen si el usuario eligió una nueva o quitó la actual.
       // (picked => establece; removed sin picked => limpia; nada => se omite).
@@ -281,19 +284,6 @@ class _StoreEditorScreenState extends State<_StoreEditorScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          _Label('Zona de cobertura'),
-          _CoveragePicker(
-            zones: vm.coverageZones,
-            selectedIds: _coverageZoneIds,
-            onToggle: (id) => setState(() {
-              if (_coverageZoneIds.contains(id)) {
-                _coverageZoneIds.remove(id);
-              } else {
-                _coverageZoneIds.add(id);
-              }
-            }),
-          ),
-          const SizedBox(height: 20),
           _Label('Entrega'),
           Wrap(
             spacing: 8,
@@ -308,6 +298,33 @@ class _StoreEditorScreenState extends State<_StoreEditorScreen> {
                 ),
             ],
           ),
+          // La cobertura solo se pide si la tienda hace entrega a domicilio.
+          if (_delivery.contains('delivery')) ...[
+            const SizedBox(height: 20),
+            _Label('Zona de cobertura'),
+            CoveragePicker(
+              zones: vm.coverageZones,
+              selectedZoneIds: _coverageZoneIds,
+              selectedSectorIds: _coverageSectorIds,
+              onToggleZone: (z) => setState(() {
+                if (!_coverageZoneIds.remove(z.id)) {
+                  // Condado completo: sus sectores sueltos ya quedan incluidos.
+                  _coverageZoneIds.add(z.id);
+                  _coverageSectorIds.removeAll(z.sectors.map((s) => s.id));
+                }
+              }),
+              onToggleSector: (z, s) => setState(() {
+                if (!_coverageSectorIds.remove(s.id)) {
+                  _coverageSectorIds.add(s.id);
+                  // Si ya marcó todos los sectores, equivale a cubrir el condado completo.
+                  if (z.sectors.every((x) => _coverageSectorIds.contains(x.id))) {
+                    _coverageSectorIds.removeAll(z.sectors.map((x) => x.id));
+                    _coverageZoneIds.add(z.id);
+                  }
+                }
+              }),
+            ),
+          ],
           const SizedBox(height: 16),
           _Label('Pagos'),
           Wrap(
@@ -971,100 +988,6 @@ class _SectionsHint extends StatelessWidget {
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
         ),
-      ],
-    );
-  }
-}
-
-/// Selector de zonas de cobertura: mapa de Google con las ubicaciones fijas
-/// (pin verde = seleccionada) más una lista con checks. Solo deja marcar entre
-/// estas zonas; no permite elegir otra ubicación.
-class _CoveragePicker extends StatelessWidget {
-  const _CoveragePicker({
-    required this.zones,
-    required this.selectedIds,
-    required this.onToggle,
-  });
-
-  final List<CoverageZone> zones;
-  final Set<int> selectedIds;
-  final ValueChanged<int> onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    if (zones.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
-        child: Text(
-          'No se pudieron cargar las zonas de cobertura.',
-          style: TextStyle(color: scheme.onSurfaceVariant),
-        ),
-      );
-    }
-
-    final avgLat =
-        zones.map((z) => z.latitude).reduce((a, b) => a + b) / zones.length;
-    final avgLng =
-        zones.map((z) => z.longitude).reduce((a, b) => a + b) / zones.length;
-
-    final markers = <Marker>{
-      for (final z in zones)
-        Marker(
-          markerId: MarkerId('${z.id}'),
-          position: LatLng(z.latitude, z.longitude),
-          infoWindow: InfoWindow(title: z.name),
-          icon: BitmapDescriptor.defaultMarkerWithHue(
-            selectedIds.contains(z.id)
-                ? BitmapDescriptor.hueGreen
-                : BitmapDescriptor.hueRose,
-          ),
-          onTap: () => onToggle(z.id),
-        ),
-    };
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          child: SizedBox(
-            height: 220,
-            child: GoogleMap(
-              initialCameraPosition: CameraPosition(
-                target: LatLng(avgLat, avgLng),
-                zoom: 14,
-              ),
-              markers: markers,
-              myLocationButtonEnabled: false,
-              zoomControlsEnabled: false,
-              mapToolbarEnabled: false,
-              gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
-                Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer()),
-              },
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Toca un pin o marca en la lista las zonas donde entregas.',
-          style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12.5),
-        ),
-        const SizedBox(height: 4),
-        for (final z in zones)
-          CheckboxListTile(
-            value: selectedIds.contains(z.id),
-            onChanged: (_) => onToggle(z.id),
-            title: Text(z.name),
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-          ),
       ],
     );
   }

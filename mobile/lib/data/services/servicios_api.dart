@@ -124,11 +124,12 @@ class ServiciosApi extends JsonApi {
 
   // --- Feed público ---
 
-  Future<List<ServiceFeedItem>> listFeed(String token, {int limit = 20, int offset = 0}) async {
+  /// GET /service-feed -> `{items, total, limit, offset}` (igual que /feed de ministores).
+  Future<ServiceFeedPage> listFeed(String token, {int limit = 20, int offset = 0}) async {
     final json = await sendJson(
       () => httpClient.get(uri('/service-feed?limit=$limit&offset=$offset'), headers: bearer(token)),
     );
-    return _list(json['items'], ServiceFeedItem.fromJson);
+    return ServiceFeedPage.fromJson(json);
   }
 
   // --- Solicitudes ---

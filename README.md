@@ -14,7 +14,8 @@ Isy/
 │   ├── gateway/            #   proyecto Nest propio · Node 24 (Volta) · puerto 3000
 │   ├── identity/           #   proyecto Nest propio · Node 24 (Volta) · puerto 3001
 │   ├── ministores/         #   proyecto Nest propio · Node 24 (Volta) · puerto 3002
-│   └── servicios/          #   perfil Servicios (páginas, solicitudes, adjuntos) · Drizzle · puerto 3003
+│   ├── servicios/          #   perfil Servicios (páginas, solicitudes, adjuntos) · Drizzle · puerto 3003
+│   └── shopping/           #   Compras: direcciones, carritos por tienda, pedidos · Drizzle · puerto 3004
 ├── mobile/                 # App Flutter (paquete isy)
 ├── infra/
 │   ├── nginx/              # reverse proxy + TLS (nginx.conf, certs/)
@@ -37,8 +38,9 @@ App Flutter ──HTTPS:443──► nginx ──HTTP──► API Gateway ─�
 - **Único expuesto al host:** nginx (443, y 80→443). Gateway, servicios, Postgres y Redis
   viven en la red privada de Docker.
 - **Persistencia:** una Postgres, **un volumen** (`pgdata`), **una base por servicio**
-  (`identity`, `ministores`, `media`, `servicios`). Redis es efímero (sin volumen). `identity` y
-  `servicios` aplican sus migraciones al arrancar; `servicios` además crea su base si no existe.
+  (`identity`, `ministores`, `media`, `servicios`, `shopping`). Redis es efímero (sin volumen). `identity`,
+  `servicios` y `shopping` aplican sus migraciones al arrancar; `servicios` y `shopping` además crean su base si no existe.
+  `shopping` consulta a `ministores` por la red interna (precios, stock, estado de la tienda).
 - Detalle completo en `.kiro/specs/backend-architecture/design.md`.
 
 ## Prerrequisitos

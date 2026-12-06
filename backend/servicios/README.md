@@ -70,7 +70,7 @@ Todas por el gateway. Errores: `{ statusCode, message, path, timestamp }`.
 | `GET /service-requests/:id` | cliente o proveedor | Detalle: respuestas, adjuntos (metadatos), línea de tiempo y `allowedActions` |
 | `POST /service-requests/:id/actions/:action` | según rol | `quote` `accept` `reject` `start` `ready` `complete` `cancel` |
 | `GET /service-requests/:id/files/:fileId` | cliente o proveedor | Descarga un adjunto (`?inline=1` solo para imágenes seguras) |
-| `GET /service-feed` | **público** | Servicios publicados (`limit` ≤ 50), solo datos públicos |
+| `GET /service-feed` | **público** | Servicios publicados (`limit` ≤ 50), solo datos públicos. Misma forma que `/feed` de ministores: `{items, total, limit, offset}`; cada ítem trae `page {id, name, category, accentColor, zone, logoUrl, coverUrl}` e `isFeatured` |
 | `GET /service-images/:id` | **público** | Logo o portada de una página (`logoUrl` / `coverUrl` apuntan aquí). Se sirve con caché `immutable`: cada imagen nueva tiene id nuevo |
 
 ### Enviar una solicitud con archivos

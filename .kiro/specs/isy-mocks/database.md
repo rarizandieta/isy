@@ -678,3 +678,21 @@ erDiagram
 | `order_payments` | Registro de transacción, comprobante de pago o pasarela | `order_id`, `status`, `gateway_transaction_id` |
 | `order_status_history` | Trazabilidad temporal y timeline de estados del pedido | `order_id`, `created_at` |
 | `audit_logs` | Auditoría de acciones críticas e inyecciones de headers | `(entity_name, entity_id)`, `actor_profile_id`, `created_at` |
+
+### 4.4 Implementación real (`backend/shopping`)
+
+El diseño de arriba es el de la rama original. Lo implementado (Drizzle, base `shopping`,
+migración `drizzle/0000_init_shopping.sql`) difiere en:
+
+| Tema | Diseño original | Implementación | Por qué |
+|---|---|---|---|
+| Identidad | `user_id` recibido | `user_id` = `x-user-id` del gateway; `buyer_profile_id` informativo | la identidad nunca sale del body |
+| Carrito activo | sin unicidad | índice único parcial `(user_id, store_id) WHERE status = 'active'` | un carrito por tienda |
+| Líneas del carrito | `product_snapshot` JSONB enviado por la app | columnas `name`, `unit_name`, `image_url`, `unit_price` llenadas desde ministores | la app no fija precios |
+| Dirección predeterminada | índice no único | índice único parcial `(user_id) WHERE is_default AND deleted_at IS NULL` | a lo sumo una |
+| Pedido → vendedor | solo `store_id` | además `seller_profile_id` (dueño de la tienda al comprar) | autorizar al vendedor sin consultar ministores |
+| Dirección del pedido | FK a `buyer_addresses` | foto JSONB `delivery_address` | editar o borrar la dirección no altera el pedido |
+| Número de pedido | aleatorio | `ISY-AAAAMMDD-` + id (único) | sin colisiones |
+| Pagos | tabla `order_payments` | `payment_reference` en `orders`; estados en `order_events` | no hay pasarela todavía |
+| Auditoría | tabla `audit_logs` | `order_events` (actor y rol) + columnas `*_by` | el historial del pedido ya es la auditoría |
+| Estados | incluía `refunded` | sin `refunded` | no hay reembolsos todavía |

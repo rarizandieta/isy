@@ -16,6 +16,9 @@ abstract class StoreRepository {
   /// Mini Tienda del perfil activo, o null si aún no tiene.
   Future<Result<MiniStore?>> getMyStore();
 
+  /// Una tienda por id (opciones de entrega/pago, si está abierta).
+  Future<Result<MiniStore>> getStore(int storeId);
+
   Future<Result<MiniStore>> createStore(StoreDraft draft);
 
   Future<Result<MiniStore>> updateStore(int storeId, StoreDraft draft);

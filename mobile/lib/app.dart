@@ -7,15 +7,19 @@ import 'data/repositories/auth_repository.dart';
 import 'data/repositories/auth_repository_impl.dart';
 import 'data/repositories/service_repository.dart';
 import 'data/repositories/service_repository_impl.dart';
+import 'data/repositories/shopping_repository.dart';
+import 'data/repositories/shopping_repository_impl.dart';
 import 'data/repositories/store_repository.dart';
 import 'data/repositories/store_repository_impl.dart';
 import 'data/services/auth_api.dart';
 import 'data/services/profile_api.dart';
 import 'data/services/servicios_api.dart';
+import 'data/services/shopping_api.dart';
 import 'data/services/store_api.dart';
 import 'data/services/token_storage.dart';
 import 'ui/session/auth_gate.dart';
 import 'ui/session/auth_session_view_model.dart';
+import 'ui/shopping/shopping_state.dart';
 import 'ui/theme/theme_controller.dart';
 
 /// Composición de la app: inyección de dependencias (servicios -> repositorio
@@ -53,6 +57,10 @@ class IsyApp extends StatelessWidget {
           create: (_) => ServiciosApi(client: httpClient),
           dispose: (_, api) => api.dispose(),
         ),
+        Provider<ShoppingApi>(
+          create: (_) => ShoppingApi(client: httpClient),
+          dispose: (_, api) => api.dispose(),
+        ),
         Provider<TokenStorage>(create: (_) => tokenStorage),
         // --- Tema (preferencia persistida en el dispositivo) ---
         ChangeNotifierProvider<ThemeController>(
@@ -80,6 +88,19 @@ class IsyApp extends StatelessWidget {
         Provider<ServiceRepository>(
           create: (ctx) => ServiceRepositoryImpl(
             ctx.read<ServiciosApi>(),
+            ctx.read<AuthRepository>(),
+          ),
+        ),
+        // --- Compras del comprador: direcciones, carritos y pedidos ---
+        Provider<ShoppingRepository>(
+          create: (ctx) => ShoppingRepositoryImpl(
+            ctx.read<ShoppingApi>(),
+            ctx.read<AuthRepository>(),
+          ),
+        ),
+        ChangeNotifierProvider<ShoppingState>(
+          create: (ctx) => ShoppingState(
+            ctx.read<ShoppingRepository>(),
             ctx.read<AuthRepository>(),
           ),
         ),

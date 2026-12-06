@@ -50,6 +50,7 @@ class AccountViewModel extends ChangeNotifier {
   List<Profile> get profiles => _auth.profiles;
   Profile? get activeProfile => _auth.activeProfile;
   bool get isSellerActive => _auth.activeProfile?.type == ProfileType.seller;
+  bool get isBuyerActive => _auth.activeProfile?.type == ProfileType.buyer;
   bool get isServiceActive =>
       _auth.activeProfile?.type == ProfileType.serviceProvider;
 

@@ -55,6 +55,7 @@ interface CreateStoreRequestBody {
   deliveryOptions?: DeliveryOption[];
   paymentMethods?: PaymentMethod[];
   coverageZoneIds?: number[];
+  coverageSectorIds?: number[];
 }
 
 interface UpdateStoreRequestBody {
@@ -77,6 +78,7 @@ interface UpdateStoreRequestBody {
   deliveryOptions?: DeliveryOption[];
   paymentMethods?: PaymentMethod[];
   coverageZoneIds?: number[];
+  coverageSectorIds?: number[];
 }
 
 interface CreateStoreProductRequestBody {
@@ -188,6 +190,7 @@ export class MinistoresController {
       deliveryOptions: body.deliveryOptions,
       paymentMethods: body.paymentMethods,
       coverageZoneIds: body.coverageZoneIds,
+      coverageSectorIds: body.coverageSectorIds,
     };
     return this.ministoresService.createStore(input);
   }

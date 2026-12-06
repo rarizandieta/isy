@@ -63,6 +63,15 @@ class StoreApi extends JsonApi {
     }
   }
 
+  /// GET /stores/:id -> una tienda cualquiera (p. ej. sus opciones de entrega y
+  /// pago para el checkout del comprador).
+  Future<MiniStore> getStore(String accessToken, int storeId) async {
+    final json = await sendJson(
+      () => httpClient.get(uri('/stores/$storeId'), headers: bearer(accessToken)),
+    );
+    return MiniStore.fromJson(json);
+  }
+
   /// POST /stores -> crea la Mini Tienda del perfil activo.
   Future<MiniStore> createStore(String accessToken, StoreDraft draft) async {
     final json = await sendJson(

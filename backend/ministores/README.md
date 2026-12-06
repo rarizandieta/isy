@@ -82,9 +82,25 @@ Productos soportan `tagIds` en create/patch para asociar etiquetas en la tabla p
 - `GET /catalogs/units`
 - `POST /catalogs/units`
 - `PATCH /catalogs/units/:id`
+- `GET /catalogs/coverage-zones`: condados (con coordenadas), cada uno con `sectors[]`
+  (`id, zoneId, code, name, position, latitude, longitude, polygon`). `polygon` es una lista de
+  `[lat, lng]` para resaltar el área en el mapa, o `null` si el sector aún no está dibujado
 - `GET /catalogs/tags`
 - `POST /catalogs/tags`
 - `PATCH /catalogs/tags/:id` (soporta `imageUrl` o `imageMediaAssetId`)
+
+### Cobertura de entrega
+
+`POST/PATCH /stores` aceptan dos listas (`undefined` = no cambia, `[]` = limpia):
+
+- `coverageZoneIds`: condados cubiertos **completos** (`mini_store_coverage_zones`). Incluye también los
+  sectores que se agreguen después al condado.
+- `coverageSectorIds`: sectores cubiertos **individualmente** (`mini_store_coverage_sectors`).
+
+Si un condado está completo, sus sectores sueltos se descartan al guardar. `GET /stores/:id` devuelve
+`coverageZones` (completos) y `coverageSectors` (sueltos, con `zoneName`). La app solo pide la cobertura
+cuando la tienda activa la entrega a domicilio (`delivery`). Sectores sembrados: los 7 de Condado Florenza
+(Génova sin polígono todavía). Migración: `AddCoverageSectors`.
 
 ### Auditoría
 

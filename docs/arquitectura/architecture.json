@@ -1,6 +1,6 @@
 {
   "project": "Isy",
-  "generatedAt": "2026-11-23T17:55:20.529Z",
+  "generatedAt": "2026-11-24T19:10:29.653Z",
   "sources": [
     "backend/gateway/src",
     "backend/gateway/src/gateway-context.ts",
@@ -39,6 +39,13 @@
     "backend/servicios/src/feed/feed.controller.ts",
     "backend/servicios/src/health.controller.ts",
     "backend/servicios/src/requests/requests.controller.ts",
+    "backend/shopping/src",
+    "backend/shopping/src/addresses/addresses.controller.ts",
+    "backend/shopping/src/carts/carts.controller.ts",
+    "backend/shopping/src/common/gateway-auth.guard.ts",
+    "backend/shopping/src/database/schema.ts",
+    "backend/shopping/src/health.controller.ts",
+    "backend/shopping/src/orders/orders.controller.ts",
     "docker-compose.override.yml",
     "docker-compose.yml",
     "infra/nginx/nginx.conf"
@@ -134,6 +141,11 @@
           "masked": false
         },
         {
+          "key": "SHOPPING_URL",
+          "value": "http://shopping:3004",
+          "masked": false
+        },
+        {
           "key": "REDIS_URL",
           "value": "redis://redis:6379",
           "masked": false
@@ -148,6 +160,7 @@
         "identity",
         "ministores",
         "servicios",
+        "shopping",
         "redis"
       ],
       "volumes": [],
@@ -310,6 +323,52 @@
       "endpointCount": 20
     },
     {
+      "id": "shopping",
+      "label": "shopping",
+      "kind": "service",
+      "layer": 3,
+      "subtitle": "backend/shopping",
+      "description": "Microservicio NestJS independiente con su propia base de datos.",
+      "devOnly": false,
+      "internalPort": "3004",
+      "ports": [],
+      "exposedToHost": false,
+      "env": [
+        {
+          "key": "PORT",
+          "value": "3004",
+          "masked": false
+        },
+        {
+          "key": "DATABASE_URL",
+          "value": "postgres://isy:••••@postgres:5432/shopping",
+          "masked": true
+        },
+        {
+          "key": "MINISTORES_URL",
+          "value": "http://ministores:3002",
+          "masked": false
+        },
+        {
+          "key": "DELIVERY_FEE",
+          "value": "15.00",
+          "masked": false
+        },
+        {
+          "key": "SHIPPING_FEE",
+          "value": "30.00",
+          "masked": false
+        }
+      ],
+      "dependsOn": [
+        "postgres",
+        "ministores"
+      ],
+      "volumes": [],
+      "healthcheck": false,
+      "endpointCount": 18
+    },
+    {
       "id": "postgres",
       "label": "PostgreSQL",
       "kind": "postgres",
@@ -448,6 +507,16 @@
       "subtitle": "Drizzle · 8 tablas",
       "description": "Base de datos del servicio servicios.",
       "owner": "servicios"
+    },
+    {
+      "id": "db:shopping",
+      "label": "shopping",
+      "kind": "database",
+      "layer": 4,
+      "parent": "postgres",
+      "subtitle": "Drizzle · 6 tablas",
+      "description": "Base de datos del servicio shopping.",
+      "owner": "shopping"
     }
   ],
   "edges": [
@@ -547,6 +616,28 @@
       "auth": "mixed"
     },
     {
+      "id": "gateway->shopping:proxy",
+      "from": "gateway",
+      "to": "shopping",
+      "kind": "proxy",
+      "label": "/addresses /carts +1",
+      "details": [
+        "/addresses, /carts, /orders · protegida (JWT) — Compras: direcciones del comprador, carritos por tienda y pedidos. TODO protegido: el comprador solo ve lo suyo (x-user-id) y el vendedor los pedidos de su tienda (x-profile-id). Precios y stock los verifica el servicio contra ministores."
+      ],
+      "routes": [
+        {
+          "name": "shopping",
+          "prefixes": [
+            "/addresses",
+            "/carts",
+            "/orders"
+          ],
+          "protected": true
+        }
+      ],
+      "auth": "protected"
+    },
+    {
       "id": "identity->db:identity:sql",
       "from": "identity",
       "to": "db:identity",
@@ -587,6 +678,16 @@
       ]
     },
     {
+      "id": "shopping->db:shopping:sql",
+      "from": "shopping",
+      "to": "db:shopping",
+      "kind": "sql",
+      "label": "Drizzle",
+      "details": [
+        "DATABASE_URL → postgres/shopping"
+      ]
+    },
+    {
       "id": "gateway->redis:redis",
       "from": "gateway",
       "to": "redis",
@@ -605,6 +706,16 @@
       "label": "bl: W",
       "details": [
         "bl: escribe (set) — Implementación de la blocklist con Redis (clave `bl:<jti>` con TTL)."
+      ]
+    },
+    {
+      "id": "shopping->ministores:http",
+      "from": "shopping",
+      "to": "ministores",
+      "kind": "http",
+      "label": "MINISTORES_URL",
+      "details": [
+        "MINISTORES_URL = http://ministores:3002"
       ]
     },
     {
@@ -664,6 +775,17 @@
       ]
     },
     {
+      "id": "gateway->shopping:startup",
+      "from": "gateway",
+      "to": "shopping",
+      "kind": "startup",
+      "label": "depends_on",
+      "devOnly": false,
+      "details": [
+        "gateway arranca después de shopping."
+      ]
+    },
+    {
       "id": "gateway->redis:startup",
       "from": "gateway",
       "to": "redis",
@@ -716,6 +838,28 @@
       "devOnly": false,
       "details": [
         "servicios arranca después de postgres."
+      ]
+    },
+    {
+      "id": "shopping->postgres:startup",
+      "from": "shopping",
+      "to": "postgres",
+      "kind": "startup",
+      "label": "depends_on",
+      "devOnly": false,
+      "details": [
+        "shopping arranca después de postgres."
+      ]
+    },
+    {
+      "id": "shopping->ministores:startup",
+      "from": "shopping",
+      "to": "ministores",
+      "kind": "startup",
+      "label": "depends_on",
+      "devOnly": false,
+      "details": [
+        "shopping arranca después de ministores."
       ]
     },
     {
@@ -812,6 +956,19 @@
       ],
       "protected": true,
       "note": "Páginas, servicios, plantillas y solicitudes (con adjuntos privados): TODO protegido. El gateway valida el JWT e inyecta x-user-id / x-profile-id / x-profile-type; el servicio no lee el token y rechaza (401) lo que llegue sin esas cabeceras."
+    },
+    {
+      "name": "shopping",
+      "targetEnv": "SHOPPING_URL",
+      "targetHost": "shopping",
+      "targetPort": "3004",
+      "prefixes": [
+        "/addresses",
+        "/carts",
+        "/orders"
+      ],
+      "protected": true,
+      "note": "Compras: direcciones del comprador, carritos por tienda y pedidos. TODO protegido: el comprador solo ve lo suyo (x-user-id) y el vendedor los pedidos de su tienda (x-profile-id). Precios y stock los verifica el servicio contra ministores."
     }
   ],
   "pipeline": [
@@ -1880,6 +2037,276 @@
       "route": "servicios",
       "protected": true,
       "publicPath": "/api/service-requests/:id/files/:fileId"
+    },
+    {
+      "service": "shopping",
+      "method": "GET",
+      "path": "/addresses",
+      "controller": "AddressesController",
+      "handler": "list",
+      "doc": "",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/addresses/addresses.controller.ts",
+      "reachable": true,
+      "route": "shopping",
+      "protected": true,
+      "publicPath": "/api/addresses"
+    },
+    {
+      "service": "shopping",
+      "method": "POST",
+      "path": "/addresses",
+      "controller": "AddressesController",
+      "handler": "create",
+      "doc": "",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/addresses/addresses.controller.ts",
+      "reachable": true,
+      "route": "shopping",
+      "protected": true,
+      "publicPath": "/api/addresses"
+    },
+    {
+      "service": "shopping",
+      "method": "GET",
+      "path": "/addresses/:id",
+      "controller": "AddressesController",
+      "handler": "get",
+      "doc": "",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/addresses/addresses.controller.ts",
+      "reachable": true,
+      "route": "shopping",
+      "protected": true,
+      "publicPath": "/api/addresses/:id"
+    },
+    {
+      "service": "shopping",
+      "method": "PATCH",
+      "path": "/addresses/:id",
+      "controller": "AddressesController",
+      "handler": "update",
+      "doc": "",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/addresses/addresses.controller.ts",
+      "reachable": true,
+      "route": "shopping",
+      "protected": true,
+      "publicPath": "/api/addresses/:id"
+    },
+    {
+      "service": "shopping",
+      "method": "POST",
+      "path": "/addresses/:id/default",
+      "controller": "AddressesController",
+      "handler": "setDefault",
+      "doc": "",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/addresses/addresses.controller.ts",
+      "reachable": true,
+      "route": "shopping",
+      "protected": true,
+      "publicPath": "/api/addresses/:id/default"
+    },
+    {
+      "service": "shopping",
+      "method": "DELETE",
+      "path": "/addresses/:id",
+      "controller": "AddressesController",
+      "handler": "remove",
+      "doc": "",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/addresses/addresses.controller.ts",
+      "reachable": true,
+      "route": "shopping",
+      "protected": true,
+      "publicPath": "/api/addresses/:id"
+    },
+    {
+      "service": "shopping",
+      "method": "GET",
+      "path": "/carts",
+      "controller": "CartsController",
+      "handler": "list",
+      "doc": "Carritos del comprador (uno por tienda).",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/carts/carts.controller.ts",
+      "reachable": true,
+      "route": "shopping",
+      "protected": true,
+      "publicPath": "/api/carts"
+    },
+    {
+      "service": "shopping",
+      "method": "POST",
+      "path": "/carts/items",
+      "controller": "CartsController",
+      "handler": "addItem",
+      "doc": "Carritos del comprador (uno por tienda).",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/carts/carts.controller.ts",
+      "reachable": true,
+      "route": "shopping",
+      "protected": true,
+      "publicPath": "/api/carts/items"
+    },
+    {
+      "service": "shopping",
+      "method": "GET",
+      "path": "/carts/:cartId",
+      "controller": "CartsController",
+      "handler": "get",
+      "doc": "",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/carts/carts.controller.ts",
+      "reachable": true,
+      "route": "shopping",
+      "protected": true,
+      "publicPath": "/api/carts/:cartId"
+    },
+    {
+      "service": "shopping",
+      "method": "PATCH",
+      "path": "/carts/:cartId/items/:itemId",
+      "controller": "CartsController",
+      "handler": "updateItem",
+      "doc": "",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/carts/carts.controller.ts",
+      "reachable": true,
+      "route": "shopping",
+      "protected": true,
+      "publicPath": "/api/carts/:cartId/items/:itemId"
+    },
+    {
+      "service": "shopping",
+      "method": "DELETE",
+      "path": "/carts/:cartId/items/:itemId",
+      "controller": "CartsController",
+      "handler": "removeItem",
+      "doc": "Agrega un producto (crea el carrito de esa tienda si no existe).",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/carts/carts.controller.ts",
+      "reachable": true,
+      "route": "shopping",
+      "protected": true,
+      "publicPath": "/api/carts/:cartId/items/:itemId"
+    },
+    {
+      "service": "shopping",
+      "method": "DELETE",
+      "path": "/carts/:cartId",
+      "controller": "CartsController",
+      "handler": "remove",
+      "doc": "",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/carts/carts.controller.ts",
+      "reachable": true,
+      "route": "shopping",
+      "protected": true,
+      "publicPath": "/api/carts/:cartId"
+    },
+    {
+      "service": "shopping",
+      "method": "GET",
+      "path": "/health",
+      "controller": "HealthController",
+      "handler": "getHealth",
+      "doc": "",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/health.controller.ts",
+      "reachable": false,
+      "route": null,
+      "protected": false,
+      "publicPath": null
+    },
+    {
+      "service": "shopping",
+      "method": "POST",
+      "path": "/orders",
+      "controller": "OrdersController",
+      "handler": "checkout",
+      "doc": "Pedidos.",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/orders/orders.controller.ts",
+      "reachable": true,
+      "route": "shopping",
+      "protected": true,
+      "publicPath": "/api/orders"
+    },
+    {
+      "service": "shopping",
+      "method": "GET",
+      "path": "/orders/mine",
+      "controller": "OrdersController",
+      "handler": "mine",
+      "doc": "Pedidos.",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/orders/orders.controller.ts",
+      "reachable": true,
+      "route": "shopping",
+      "protected": true,
+      "publicPath": "/api/orders/mine"
+    },
+    {
+      "service": "shopping",
+      "method": "GET",
+      "path": "/orders/received",
+      "controller": "OrdersController",
+      "handler": "received",
+      "doc": "Checkout de un carrito.",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/orders/orders.controller.ts",
+      "reachable": true,
+      "route": "shopping",
+      "protected": true,
+      "publicPath": "/api/orders/received"
+    },
+    {
+      "service": "shopping",
+      "method": "GET",
+      "path": "/orders/:id",
+      "controller": "OrdersController",
+      "handler": "get",
+      "doc": "",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/orders/orders.controller.ts",
+      "reachable": true,
+      "route": "shopping",
+      "protected": true,
+      "publicPath": "/api/orders/:id"
+    },
+    {
+      "service": "shopping",
+      "method": "POST",
+      "path": "/orders/:id/actions/:action",
+      "controller": "OrdersController",
+      "handler": "act",
+      "doc": "Pedidos recibidos por la tienda del perfil vendedor activo.",
+      "serviceGuard": null,
+      "usesProfile": false,
+      "file": "backend/shopping/src/orders/orders.controller.ts",
+      "reachable": true,
+      "route": "shopping",
+      "protected": true,
+      "publicPath": "/api/orders/:id/actions/:action"
     }
   ],
   "databases": [
@@ -5603,6 +6030,992 @@
         "0001_page_images.sql",
         "0002_one_page_per_profile.sql"
       ]
+    },
+    {
+      "id": "shopping",
+      "service": "shopping",
+      "host": "postgres",
+      "envKey": "DATABASE_URL",
+      "orm": "Drizzle",
+      "tables": [
+        {
+          "name": "buyer_addresses",
+          "varName": "buyerAddresses",
+          "columns": [
+            {
+              "name": "id",
+              "type": "serial",
+              "pk": true,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "user_id",
+              "type": "integer",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "label",
+              "type": "varchar(80)",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "address_type",
+              "type": "address_type",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": true
+            },
+            {
+              "name": "contact_name",
+              "type": "varchar(120)",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "phone",
+              "type": "varchar(30)",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "country",
+              "type": "varchar(80)",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "state",
+              "type": "varchar(80)",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "city",
+              "type": "varchar(80)",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "zone",
+              "type": "varchar(120)",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "address_line1",
+              "type": "varchar(250)",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "address_line2",
+              "type": "varchar(250)",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "reference",
+              "type": "varchar(300)",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "latitude",
+              "type": "coordinate",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "longitude",
+              "type": "coordinate",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "is_default",
+              "type": "boolean",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "deleted_at",
+              "type": "timestamp",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "created_at",
+              "type": "timestamp",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "created_by",
+              "type": "integer",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "updated_at",
+              "type": "timestamp",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "updated_by",
+              "type": "integer",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            }
+          ],
+          "fks": [],
+          "hasEntity": true,
+          "entity": null,
+          "usedBy": [
+            {
+              "service": "shopping",
+              "class": "AddressesService",
+              "kind": "service",
+              "ops": [
+                "C",
+                "R",
+                "U"
+              ],
+              "file": "backend/shopping/src/addresses/addresses.service.ts"
+            }
+          ]
+        },
+        {
+          "name": "carts",
+          "varName": "carts",
+          "columns": [
+            {
+              "name": "id",
+              "type": "serial",
+              "pk": true,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "user_id",
+              "type": "integer",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "buyer_profile_id",
+              "type": "integer",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "store_id",
+              "type": "integer",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "store_name",
+              "type": "varchar(80)",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "store_logo_url",
+              "type": "text",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "store_accent_color",
+              "type": "varchar(7)",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "status",
+              "type": "cart_status",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": true
+            },
+            {
+              "name": "created_at",
+              "type": "timestamp",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "created_by",
+              "type": "integer",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "updated_at",
+              "type": "timestamp",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "updated_by",
+              "type": "integer",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            }
+          ],
+          "fks": [],
+          "hasEntity": true,
+          "entity": null,
+          "usedBy": [
+            {
+              "service": "shopping",
+              "class": "CartsService",
+              "kind": "service",
+              "ops": [
+                "C",
+                "R",
+                "U",
+                "D"
+              ],
+              "file": "backend/shopping/src/carts/carts.service.ts"
+            },
+            {
+              "service": "shopping",
+              "class": "OrdersService",
+              "kind": "service",
+              "ops": [
+                "U"
+              ],
+              "file": "backend/shopping/src/orders/orders.service.ts"
+            }
+          ]
+        },
+        {
+          "name": "cart_items",
+          "varName": "cartItems",
+          "columns": [
+            {
+              "name": "id",
+              "type": "serial",
+              "pk": true,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "cart_id",
+              "type": "integer",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "product_id",
+              "type": "integer",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "name",
+              "type": "varchar(120)",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "unit_name",
+              "type": "varchar(60)",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "image_url",
+              "type": "text",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "unit_price",
+              "type": "money",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "quantity",
+              "type": "integer",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "created_at",
+              "type": "timestamp",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "created_by",
+              "type": "integer",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "updated_at",
+              "type": "timestamp",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "updated_by",
+              "type": "integer",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            }
+          ],
+          "fks": [
+            {
+              "column": "cart_id",
+              "refTable": "carts",
+              "refColumn": "id"
+            }
+          ],
+          "hasEntity": true,
+          "entity": null,
+          "usedBy": [
+            {
+              "service": "shopping",
+              "class": "CartsService",
+              "kind": "service",
+              "ops": [
+                "C",
+                "R",
+                "U",
+                "D"
+              ],
+              "file": "backend/shopping/src/carts/carts.service.ts"
+            },
+            {
+              "service": "shopping",
+              "class": "OrdersService",
+              "kind": "service",
+              "ops": [
+                "U"
+              ],
+              "file": "backend/shopping/src/orders/orders.service.ts"
+            }
+          ]
+        },
+        {
+          "name": "orders",
+          "varName": "orders",
+          "columns": [
+            {
+              "name": "id",
+              "type": "serial",
+              "pk": true,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "order_number",
+              "type": "varchar(30)",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "user_id",
+              "type": "integer",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "buyer_profile_id",
+              "type": "integer",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "store_id",
+              "type": "integer",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "seller_profile_id",
+              "type": "integer",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "store_name",
+              "type": "varchar(80)",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "store_logo_url",
+              "type": "text",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "cart_id",
+              "type": "integer",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "fulfillment_type",
+              "type": "fulfillment_type",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": true
+            },
+            {
+              "name": "payment_method",
+              "type": "payment_method",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": true
+            },
+            {
+              "name": "status",
+              "type": "order_status",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": true
+            },
+            {
+              "name": "currency_code",
+              "type": "varchar(3)",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "subtotal",
+              "type": "money",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "delivery_fee",
+              "type": "money",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "total",
+              "type": "money",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "delivery_address",
+              "type": "jsonb",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "notes",
+              "type": "varchar(500)",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "payment_reference",
+              "type": "varchar(120)",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "idempotency_key",
+              "type": "varchar(80)",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "created_at",
+              "type": "timestamp",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "created_by",
+              "type": "integer",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "updated_at",
+              "type": "timestamp",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "updated_by",
+              "type": "integer",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            }
+          ],
+          "fks": [
+            {
+              "column": "cart_id",
+              "refTable": "carts",
+              "refColumn": "id"
+            }
+          ],
+          "hasEntity": true,
+          "entity": null,
+          "usedBy": [
+            {
+              "service": "shopping",
+              "class": "OrdersService",
+              "kind": "service",
+              "ops": [
+                "C",
+                "R",
+                "U"
+              ],
+              "file": "backend/shopping/src/orders/orders.service.ts"
+            }
+          ]
+        },
+        {
+          "name": "order_items",
+          "varName": "orderItems",
+          "columns": [
+            {
+              "name": "id",
+              "type": "serial",
+              "pk": true,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "order_id",
+              "type": "integer",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "product_id",
+              "type": "integer",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "name",
+              "type": "varchar(120)",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "unit_name",
+              "type": "varchar(60)",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "image_url",
+              "type": "text",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "unit_price",
+              "type": "money",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "quantity",
+              "type": "integer",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "line_total",
+              "type": "money",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "created_at",
+              "type": "timestamp",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "created_by",
+              "type": "integer",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "updated_at",
+              "type": "timestamp",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "updated_by",
+              "type": "integer",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            }
+          ],
+          "fks": [
+            {
+              "column": "order_id",
+              "refTable": "orders",
+              "refColumn": "id"
+            }
+          ],
+          "hasEntity": true,
+          "entity": null,
+          "usedBy": [
+            {
+              "service": "shopping",
+              "class": "OrdersService",
+              "kind": "service",
+              "ops": [
+                "C",
+                "R"
+              ],
+              "file": "backend/shopping/src/orders/orders.service.ts"
+            }
+          ]
+        },
+        {
+          "name": "order_events",
+          "varName": "orderEvents",
+          "columns": [
+            {
+              "name": "id",
+              "type": "serial",
+              "pk": true,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "order_id",
+              "type": "integer",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "status",
+              "type": "order_status",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": true
+            },
+            {
+              "name": "note",
+              "type": "varchar(500)",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "actor_role",
+              "type": "order_actor_role",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": true
+            },
+            {
+              "name": "actor_profile_id",
+              "type": "integer",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "at",
+              "type": "timestamp",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "created_at",
+              "type": "timestamp",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "created_by",
+              "type": "integer",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "updated_at",
+              "type": "timestamp",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "updated_by",
+              "type": "integer",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            }
+          ],
+          "fks": [
+            {
+              "column": "order_id",
+              "refTable": "orders",
+              "refColumn": "id"
+            }
+          ],
+          "hasEntity": true,
+          "entity": null,
+          "usedBy": [
+            {
+              "service": "shopping",
+              "class": "OrdersService",
+              "kind": "service",
+              "ops": [
+                "C",
+                "R"
+              ],
+              "file": "backend/shopping/src/orders/orders.service.ts"
+            }
+          ]
+        }
+      ],
+      "enums": [
+        {
+          "name": "address_type",
+          "values": [
+            "home",
+            "work",
+            "other"
+          ]
+        },
+        {
+          "name": "cart_status",
+          "values": [
+            "active",
+            "checked_out"
+          ]
+        },
+        {
+          "name": "fulfillment_type",
+          "values": [
+            "pickup",
+            "delivery",
+            "shipping"
+          ]
+        },
+        {
+          "name": "payment_method",
+          "values": [
+            "cash",
+            "transfer",
+            "card"
+          ]
+        },
+        {
+          "name": "order_status",
+          "values": [
+            "pending_payment",
+            "payment_submitted",
+            "payment_verified",
+            "confirmed",
+            "preparing",
+            "ready_for_pickup",
+            "out_for_delivery",
+            "shipped",
+            "delivered",
+            "cancelled",
+            "rejected"
+          ]
+        },
+        {
+          "name": "order_actor_role",
+          "values": [
+            "buyer",
+            "seller"
+          ]
+        }
+      ],
+      "migrations": [
+        "0000_init_shopping.sql"
+      ]
     }
   ],
   "logicalRefs": [
@@ -7380,6 +8793,384 @@
       ],
       "style": "nest"
     },
+    "shopping": {
+      "nodes": [
+        {
+          "id": "shopping:AddressesController",
+          "name": "AddressesController",
+          "kind": "controller",
+          "file": "backend/shopping/src/addresses/addresses.controller.ts",
+          "module": "ShoppingModule",
+          "doc": "Direcciones de entrega del comprador.",
+          "extends": null,
+          "methods": [
+            "list",
+            "create",
+            "get",
+            "update",
+            "setDefault",
+            "remove"
+          ],
+          "endpoints": 6
+        },
+        {
+          "id": "shopping:AddressesService",
+          "name": "AddressesService",
+          "kind": "service",
+          "file": "backend/shopping/src/addresses/addresses.service.ts",
+          "module": "ShoppingModule",
+          "doc": "Tope de direcciones vivas por comprador (evita abuso; ajustable).",
+          "extends": null,
+          "methods": [
+            "list",
+            "get",
+            "create",
+            "update",
+            "setDefault",
+            "remove",
+            "findOwned"
+          ]
+        },
+        {
+          "id": "shopping:CartsController",
+          "name": "CartsController",
+          "kind": "controller",
+          "file": "backend/shopping/src/carts/carts.controller.ts",
+          "module": "ShoppingModule",
+          "doc": "Carritos del comprador (uno por tienda).",
+          "extends": null,
+          "methods": [
+            "list",
+            "addItem",
+            "get",
+            "updateItem",
+            "removeItem",
+            "remove"
+          ],
+          "endpoints": 6
+        },
+        {
+          "id": "shopping:CartsService",
+          "name": "CartsService",
+          "kind": "service",
+          "file": "backend/shopping/src/carts/carts.service.ts",
+          "module": "ShoppingModule",
+          "doc": "¿Se puede vender ahora este producto? Devuelve el motivo si no.",
+          "extends": null,
+          "methods": [
+            "listActive",
+            "get",
+            "addItem",
+            "updateItem",
+            "removeItem",
+            "remove",
+            "findActiveOwned",
+            "itemsOf",
+            "assertStoreSells"
+          ]
+        },
+        {
+          "id": "shopping:MinistoresClient",
+          "name": "MinistoresClient",
+          "kind": "service",
+          "file": "backend/shopping/src/catalog/ministores.client.ts",
+          "module": "ShoppingModule",
+          "doc": "Cliente HTTP de ministores por la RED INTERNA (no pasa por el gateway).",
+          "extends": null,
+          "methods": [
+            "getStore",
+            "getProduct"
+          ]
+        },
+        {
+          "id": "shopping:AllExceptionsFilter",
+          "name": "AllExceptionsFilter",
+          "kind": "filter",
+          "file": "backend/shopping/src/common/all-exceptions.filter.ts",
+          "module": null,
+          "doc": "Filtro catch-all con un único formato de error JSON: - HttpException: conserva status y mensaje.",
+          "extends": null,
+          "methods": [
+            "catch"
+          ]
+        },
+        {
+          "id": "shopping:GatewayAuthGuard",
+          "name": "GatewayAuthGuard",
+          "kind": "guard",
+          "file": "backend/shopping/src/common/gateway-auth.guard.ts",
+          "module": null,
+          "doc": "Guard GLOBAL de autorización por contexto del gateway.",
+          "extends": null,
+          "methods": [
+            "canActivate"
+          ]
+        },
+        {
+          "id": "shopping:OrdersController",
+          "name": "OrdersController",
+          "kind": "controller",
+          "file": "backend/shopping/src/orders/orders.controller.ts",
+          "module": "ShoppingModule",
+          "doc": "Pedidos.",
+          "extends": null,
+          "methods": [
+            "checkout",
+            "mine",
+            "received",
+            "get",
+            "act"
+          ],
+          "endpoints": 5
+        },
+        {
+          "id": "shopping:OrdersService",
+          "name": "OrdersService",
+          "kind": "service",
+          "file": "backend/shopping/src/orders/orders.service.ts",
+          "module": "ShoppingModule",
+          "doc": "\"ISY-20261123-000042\" (fecha de Guatemala + id: único y sin azar).",
+          "extends": null,
+          "methods": [
+            "checkout",
+            "mine",
+            "received",
+            "get",
+            "act"
+          ]
+        },
+        {
+          "id": "table:shopping.buyer_addresses",
+          "name": "buyer_addresses",
+          "kind": "table",
+          "db": "shopping",
+          "entity": null,
+          "file": null,
+          "module": null,
+          "doc": "",
+          "methods": []
+        },
+        {
+          "id": "table:shopping.cart_items",
+          "name": "cart_items",
+          "kind": "table",
+          "db": "shopping",
+          "entity": null,
+          "file": null,
+          "module": null,
+          "doc": "",
+          "methods": []
+        },
+        {
+          "id": "table:shopping.carts",
+          "name": "carts",
+          "kind": "table",
+          "db": "shopping",
+          "entity": null,
+          "file": null,
+          "module": null,
+          "doc": "",
+          "methods": []
+        },
+        {
+          "id": "table:shopping.order_events",
+          "name": "order_events",
+          "kind": "table",
+          "db": "shopping",
+          "entity": null,
+          "file": null,
+          "module": null,
+          "doc": "",
+          "methods": []
+        },
+        {
+          "id": "table:shopping.order_items",
+          "name": "order_items",
+          "kind": "table",
+          "db": "shopping",
+          "entity": null,
+          "file": null,
+          "module": null,
+          "doc": "",
+          "methods": []
+        },
+        {
+          "id": "table:shopping.orders",
+          "name": "orders",
+          "kind": "table",
+          "db": "shopping",
+          "entity": null,
+          "file": null,
+          "module": null,
+          "doc": "",
+          "methods": []
+        }
+      ],
+      "edges": [
+        {
+          "from": "shopping:AddressesController",
+          "to": "shopping:AddressesService",
+          "kind": "inject"
+        },
+        {
+          "from": "shopping:AddressesService",
+          "to": "table:shopping.buyer_addresses",
+          "kind": "data",
+          "ops": [
+            "C",
+            "R",
+            "U"
+          ]
+        },
+        {
+          "from": "shopping:CartsController",
+          "to": "shopping:CartsService",
+          "kind": "inject"
+        },
+        {
+          "from": "shopping:CartsService",
+          "to": "shopping:MinistoresClient",
+          "kind": "inject"
+        },
+        {
+          "from": "shopping:CartsService",
+          "to": "table:shopping.cart_items",
+          "kind": "data",
+          "ops": [
+            "C",
+            "R",
+            "U",
+            "D"
+          ]
+        },
+        {
+          "from": "shopping:CartsService",
+          "to": "table:shopping.carts",
+          "kind": "data",
+          "ops": [
+            "C",
+            "R",
+            "U",
+            "D"
+          ]
+        },
+        {
+          "from": "shopping:OrdersController",
+          "to": "shopping:OrdersService",
+          "kind": "inject"
+        },
+        {
+          "from": "shopping:OrdersService",
+          "to": "shopping:MinistoresClient",
+          "kind": "inject"
+        },
+        {
+          "from": "shopping:OrdersService",
+          "to": "shopping:CartsService",
+          "kind": "inject"
+        },
+        {
+          "from": "shopping:OrdersService",
+          "to": "shopping:AddressesService",
+          "kind": "inject"
+        },
+        {
+          "from": "shopping:OrdersService",
+          "to": "table:shopping.cart_items",
+          "kind": "data",
+          "ops": [
+            "U"
+          ]
+        },
+        {
+          "from": "shopping:OrdersService",
+          "to": "table:shopping.carts",
+          "kind": "data",
+          "ops": [
+            "U"
+          ]
+        },
+        {
+          "from": "shopping:OrdersService",
+          "to": "table:shopping.order_events",
+          "kind": "data",
+          "ops": [
+            "C",
+            "R"
+          ]
+        },
+        {
+          "from": "shopping:OrdersService",
+          "to": "table:shopping.order_items",
+          "kind": "data",
+          "ops": [
+            "C",
+            "R"
+          ]
+        },
+        {
+          "from": "shopping:OrdersService",
+          "to": "table:shopping.orders",
+          "kind": "data",
+          "ops": [
+            "C",
+            "R",
+            "U"
+          ]
+        }
+      ],
+      "modules": [
+        {
+          "name": "AppModule",
+          "file": "backend/shopping/src/app.module.ts",
+          "imports": [
+            "ConfigModule.forRoot",
+            "DatabaseModule",
+            "ShoppingModule"
+          ],
+          "controllers": [
+            "HealthController"
+          ],
+          "providers": [],
+          "exports": [],
+          "bindings": []
+        },
+        {
+          "name": "DatabaseModule",
+          "file": "backend/shopping/src/database/database.module.ts",
+          "imports": [],
+          "controllers": [],
+          "providers": [
+            "PG_POOL",
+            "DRIZZLE"
+          ],
+          "exports": [
+            "DRIZZLE",
+            "PG_POOL"
+          ],
+          "bindings": []
+        },
+        {
+          "name": "ShoppingModule",
+          "file": "backend/shopping/src/shopping.module.ts",
+          "imports": [],
+          "controllers": [
+            "AddressesController",
+            "CartsController",
+            "OrdersController"
+          ],
+          "providers": [
+            "MinistoresClient",
+            "AddressesService",
+            "CartsService",
+            "OrdersService"
+          ],
+          "exports": [],
+          "bindings": []
+        }
+      ],
+      "style": "nest"
+    },
     "gateway": {
       "nodes": [
         {
@@ -7507,6 +9298,15 @@
           "file": null,
           "module": null,
           "methods": []
+        },
+        {
+          "id": "peer:shopping",
+          "name": "shopping",
+          "kind": "peer",
+          "doc": "Microservicio shopping (ver pestaña Sistema).",
+          "file": null,
+          "module": null,
+          "methods": []
         }
       ],
       "edges": [
@@ -7587,6 +9387,12 @@
         {
           "from": "gateway:createServiceProxies",
           "to": "peer:servicios",
+          "kind": "proxy",
+          "label": "reenvía"
+        },
+        {
+          "from": "gateway:createServiceProxies",
+          "to": "peer:shopping",
           "kind": "proxy",
           "label": "reenvía"
         }
@@ -7766,6 +9572,31 @@
           "header": "x-correlation-id",
           "service": "servicios",
           "file": "backend/servicios/src/common/gateway-auth.guard.ts"
+        },
+        {
+          "header": "x-correlation-id",
+          "service": "shopping",
+          "file": "backend/shopping/src/common/all-exceptions.filter.ts"
+        },
+        {
+          "header": "x-user-id",
+          "service": "shopping",
+          "file": "backend/shopping/src/common/gateway-auth.guard.ts"
+        },
+        {
+          "header": "x-profile-id",
+          "service": "shopping",
+          "file": "backend/shopping/src/common/gateway-auth.guard.ts"
+        },
+        {
+          "header": "x-profile-type",
+          "service": "shopping",
+          "file": "backend/shopping/src/common/gateway-auth.guard.ts"
+        },
+        {
+          "header": "x-correlation-id",
+          "service": "shopping",
+          "file": "backend/shopping/src/common/gateway-auth.guard.ts"
         }
       ]
     },
@@ -7798,7 +9629,10 @@
           "/media",
           "/service-pages",
           "/service-templates",
-          "/service-requests"
+          "/service-requests",
+          "/addresses",
+          "/carts",
+          "/orders"
         ],
         "kind": "gateway"
       },
@@ -7825,6 +9659,16 @@
         "kind": "guard",
         "guard": "GatewayAuthGuard",
         "file": "backend/servicios/src/common/gateway-auth.guard.ts",
+        "exposedPublicly": false
+      },
+      {
+        "where": "shopping",
+        "how": "GatewayAuthGuard: firma + blocklist",
+        "checksBlocklist": true,
+        "scope": [],
+        "kind": "guard",
+        "guard": "GatewayAuthGuard",
+        "file": "backend/shopping/src/common/gateway-auth.guard.ts",
         "exposedPublicly": false
       }
     ],

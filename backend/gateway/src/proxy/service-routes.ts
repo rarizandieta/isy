@@ -79,6 +79,15 @@ export function serviceRoutes(env: NodeJS.ProcessEnv = process.env): ServiceRout
       prefixes: ['/service-pages', '/service-templates', '/service-requests'],
       protected: true,
     },
+    {
+      // Compras: direcciones del comprador, carritos por tienda y pedidos. TODO protegido:
+      // el comprador solo ve lo suyo (x-user-id) y el vendedor los pedidos de su tienda
+      // (x-profile-id). Precios y stock los verifica el servicio contra ministores.
+      name: 'shopping',
+      target: env.SHOPPING_URL ?? 'http://shopping:3004',
+      prefixes: ['/addresses', '/carts', '/orders'],
+      protected: true,
+    },
   ];
 }
 

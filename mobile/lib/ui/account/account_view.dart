@@ -12,6 +12,9 @@ import '../services/service_page_editor_view.dart';
 import '../services/service_page_view.dart';
 import '../services/service_requests_view.dart';
 import '../shared/profile_ui.dart';
+import '../shopping/addresses_view.dart';
+import '../shopping/carts_view.dart';
+import '../shopping/orders_view.dart';
 import '../store/store_editor_view.dart';
 import '../store/store_view.dart';
 import '../theme/theme_controller.dart';
@@ -57,6 +60,39 @@ class _AccountScreen extends StatelessWidget {
                   if (vm.isSellerActive) ...[
                     const _SectionHeader('Mi Mini Tienda'),
                     _MiniStoreTile(vm: vm),
+                    if (vm.myStore != null)
+                      ListTile(
+                        leading: const CircleAvatar(child: Icon(Icons.receipt_long_outlined)),
+                        title: const Text('Pedidos recibidos'),
+                        subtitle: const Text('Atiende y avanza los pedidos de tu tienda'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => _push(context, const OrdersView(received: true, showAppBar: true)),
+                      ),
+                    const Divider(height: 24),
+                  ],
+                  if (vm.isBuyerActive) ...[
+                    const _SectionHeader('Mis compras y entrega'),
+                    ListTile(
+                      leading: const CircleAvatar(child: Icon(Icons.location_on_outlined)),
+                      title: const Text('Mis direcciones'),
+                      subtitle: const Text('Gestionar lugares de entrega'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _push(context, const AddressesView()),
+                    ),
+                    ListTile(
+                      leading: const CircleAvatar(child: Icon(Icons.shopping_cart_outlined)),
+                      title: const Text('Mis carritos'),
+                      subtitle: const Text('Ver carritos activos por tienda'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _push(context, const CartsView(showAppBar: true)),
+                    ),
+                    ListTile(
+                      leading: const CircleAvatar(child: Icon(Icons.receipt_long_outlined)),
+                      title: const Text('Mis pedidos'),
+                      subtitle: const Text('Historial y seguimiento de compras'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _push(context, const OrdersView(showAppBar: true)),
+                    ),
                     const Divider(height: 24),
                   ],
                   if (vm.isServiceActive) ...[
@@ -107,6 +143,10 @@ class _AccountScreen extends StatelessWidget {
     if (error != null) {
       messenger.showSnackBar(SnackBar(content: Text(error)));
     }
+  }
+
+  void _push(BuildContext context, Widget screen) {
+    Navigator.push<void>(context, MaterialPageRoute(builder: (_) => screen));
   }
 
   Future<void> _openCreateProfile(BuildContext context) async {

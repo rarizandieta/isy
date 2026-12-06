@@ -11,6 +11,8 @@ CREATE DATABASE media;
 -- `servicios` se crea aquí en volúmenes nuevos; en volúmenes que ya existían, el propio
 -- servicio la crea al arrancar (src/database/migrate.ts: ensureDatabase).
 CREATE DATABASE servicios;
+-- shopping igual: el servicio también la crea al arrancar si el volumen ya existía.
+CREATE DATABASE shopping;
 
 -- (Futuro / prod) Roles por servicio con mínimo privilegio, por ejemplo:
 --   CREATE ROLE identity_user LOGIN PASSWORD '...';

@@ -13,6 +13,7 @@ flowchart LR
   identity["identity"]
   ministores["ministores"]
   servicios["servicios"]
+  shopping["shopping"]
   postgres["PostgreSQL"]
   redis["Redis"]
   subgraph pg["PostgreSQL"]
@@ -20,18 +21,22 @@ flowchart LR
     db_media[("media")]
     db_ministores[("ministores")]
     db_servicios[("servicios")]
+    db_shopping[("shopping")]
   end
   app -->|"HTTPS :443"| nginx
   nginx -->|"/api/ → /"| gateway
   gateway -->|"/auth"| identity
   gateway -->|"/media/files /feed +4"| ministores
   gateway -->|"/service-feed /service-images +3"| servicios
+  gateway -->|"/addresses /carts +1"| shopping
   identity -->|"Drizzle"| db_identity
   ministores -->|"TypeORM"| db_media
   ministores -->|"TypeORM"| db_ministores
   servicios -->|"Drizzle"| db_servicios
+  shopping -->|"Drizzle"| db_shopping
   gateway -->|"rl: RW bl: R"| redis
   identity -->|"bl: W"| redis
+  shopping -->|"MINISTORES_URL"| ministores
   identity -->|"JWT_SECRET"| gateway
 ```
 
@@ -46,6 +51,7 @@ flowchart LR
 | servicios (servicios-feed) | `/service-feed` | público |
 | servicios (servicios-images) | `/service-images` | público |
 | servicios (servicios) | `/service-pages` `/service-templates` `/service-requests` | JWT |
+| shopping (shopping) | `/addresses` `/carts` `/orders` | JWT |
 
 ## Endpoints
 
@@ -119,6 +125,24 @@ flowchart LR
 | servicios | GET | `/api/service-requests/:id` | JWT (gateway) |  |
 | servicios | POST | `/api/service-requests/:id/actions/:action` | JWT (gateway) | Bandeja del proveedor: solicitudes recibidas por las páginas del perfil activo. |
 | servicios | GET | `/api/service-requests/:id/files/:fileId` | JWT (gateway) | Acciones del ciclo de vida: quote, accept, reject, start, ready, complete, cancel. |
+| shopping | GET | `/api/addresses` | JWT (gateway) |  |
+| shopping | POST | `/api/addresses` | JWT (gateway) |  |
+| shopping | GET | `/api/addresses/:id` | JWT (gateway) |  |
+| shopping | PATCH | `/api/addresses/:id` | JWT (gateway) |  |
+| shopping | POST | `/api/addresses/:id/default` | JWT (gateway) |  |
+| shopping | DELETE | `/api/addresses/:id` | JWT (gateway) |  |
+| shopping | GET | `/api/carts` | JWT (gateway) | Carritos del comprador (uno por tienda). |
+| shopping | POST | `/api/carts/items` | JWT (gateway) | Carritos del comprador (uno por tienda). |
+| shopping | GET | `/api/carts/:cartId` | JWT (gateway) |  |
+| shopping | PATCH | `/api/carts/:cartId/items/:itemId` | JWT (gateway) |  |
+| shopping | DELETE | `/api/carts/:cartId/items/:itemId` | JWT (gateway) | Agrega un producto (crea el carrito de esa tienda si no existe). |
+| shopping | DELETE | `/api/carts/:cartId` | JWT (gateway) |  |
+| shopping | GET | `/health` | interno |  |
+| shopping | POST | `/api/orders` | JWT (gateway) | Pedidos. |
+| shopping | GET | `/api/orders/mine` | JWT (gateway) | Pedidos. |
+| shopping | GET | `/api/orders/received` | JWT (gateway) | Checkout de un carrito. |
+| shopping | GET | `/api/orders/:id` | JWT (gateway) |  |
+| shopping | POST | `/api/orders/:id/actions/:action` | JWT (gateway) | Pedidos recibidos por la tienda del perfil vendedor activo. |
 
 ## Seguridad y tokens
 
@@ -126,9 +150,10 @@ flowchart LR
 
 | Dónde se valida | Cómo | ¿Blocklist? | Qué protege |
 |---|---|---|---|
-| gateway | Firma HS256 con JWT_SECRET + consulta la blocklist en Redis | sí | `/stores` `/catalogs` `/audit-logs` `/media` `/service-pages` `/service-templates` `/service-requests` |
+| gateway | Firma HS256 con JWT_SECRET + consulta la blocklist en Redis | sí | `/stores` `/catalogs` `/audit-logs` `/media` `/service-pages` `/service-templates` `/service-requests` `/addresses` `/carts` `/orders` |
 | identity | JwtAuthGuard: solo firma (HS256), sin consultar la blocklist | no | `GET /api/auth/me` `GET /api/auth/profiles` `POST /api/auth/profiles` `POST /api/auth/profiles/:id/activate` |
 | servicios | GatewayAuthGuard: firma + blocklist | sí |  |
+| shopping | GatewayAuthGuard: firma + blocklist | sí |  |
 
 **Cabeceras que el gateway inyecta:** `x-correlation-id`, `x-user-id`, `x-profile-id`, `x-profile-type` (y quita `Authorization` en rutas protegidas).
 
@@ -301,6 +326,42 @@ flowchart LR
   servicios_RequestsService -->|"CRU"| table_servicios_service_requests
 ```
 
+### shopping
+
+```mermaid
+flowchart LR
+  shopping_AddressesController["AddressesController"]
+  shopping_AddressesService["AddressesService"]
+  shopping_CartsController["CartsController"]
+  shopping_CartsService["CartsService"]
+  shopping_MinistoresClient["MinistoresClient"]
+  shopping_AllExceptionsFilter["AllExceptionsFilter"]
+  shopping_GatewayAuthGuard["GatewayAuthGuard"]
+  shopping_OrdersController["OrdersController"]
+  shopping_OrdersService["OrdersService"]
+  table_shopping_buyer_addresses[("buyer_addresses")]
+  table_shopping_cart_items[("cart_items")]
+  table_shopping_carts[("carts")]
+  table_shopping_order_events[("order_events")]
+  table_shopping_order_items[("order_items")]
+  table_shopping_orders[("orders")]
+  shopping_AddressesController --> shopping_AddressesService
+  shopping_AddressesService -->|"CRU"| table_shopping_buyer_addresses
+  shopping_CartsController --> shopping_CartsService
+  shopping_CartsService --> shopping_MinistoresClient
+  shopping_CartsService -->|"CRUD"| table_shopping_cart_items
+  shopping_CartsService -->|"CRUD"| table_shopping_carts
+  shopping_OrdersController --> shopping_OrdersService
+  shopping_OrdersService --> shopping_MinistoresClient
+  shopping_OrdersService --> shopping_CartsService
+  shopping_OrdersService --> shopping_AddressesService
+  shopping_OrdersService -->|"U"| table_shopping_cart_items
+  shopping_OrdersService -->|"U"| table_shopping_carts
+  shopping_OrdersService -->|"CR"| table_shopping_order_events
+  shopping_OrdersService -->|"CR"| table_shopping_order_items
+  shopping_OrdersService -->|"CRU"| table_shopping_orders
+```
+
 ### gateway
 
 ```mermaid
@@ -319,6 +380,7 @@ flowchart LR
   peer_identity["identity"]
   peer_ministores["ministores"]
   peer_servicios["servicios"]
+  peer_shopping["shopping"]
   gateway_step1 --> gateway_step2
   gateway_step2 --> gateway_step3
   gateway_step3 --> gateway_createRateLimitMiddleware
@@ -333,6 +395,7 @@ flowchart LR
   gateway_createServiceProxies --> peer_identity
   gateway_createServiceProxies --> peer_ministores
   gateway_createServiceProxies --> peer_servicios
+  gateway_createServiceProxies --> peer_shopping
 ```
 
 ## Bases de datos
@@ -775,6 +838,121 @@ erDiagram
   service_requests ||--o{ service_request_files : "request_id"
   service_request_answers ||--o{ service_request_files : "answer_id"
   service_requests ||--o{ service_request_events : "request_id"
+```
+
+### shopping (shopping · Drizzle)
+
+```mermaid
+erDiagram
+  buyer_addresses {
+    serial id PK
+    integer user_id
+    varchar_80_ label
+    address_type address_type
+    varchar_120_ contact_name
+    varchar_30_ phone
+    varchar_80_ country
+    varchar_80_ state
+    varchar_80_ city
+    varchar_120_ zone
+    varchar_250_ address_line1
+    varchar_250_ address_line2
+    varchar_300_ reference
+    coordinate latitude
+    coordinate longitude
+    boolean is_default
+    timestamp deleted_at
+    timestamp created_at
+    integer created_by
+    timestamp updated_at
+    integer updated_by
+  }
+  carts {
+    serial id PK
+    integer user_id
+    integer buyer_profile_id
+    integer store_id
+    varchar_80_ store_name
+    text store_logo_url
+    varchar_7_ store_accent_color
+    cart_status status
+    timestamp created_at
+    integer created_by
+    timestamp updated_at
+    integer updated_by
+  }
+  cart_items {
+    serial id PK
+    integer cart_id FK
+    integer product_id
+    varchar_120_ name
+    varchar_60_ unit_name
+    text image_url
+    money unit_price
+    integer quantity
+    timestamp created_at
+    integer created_by
+    timestamp updated_at
+    integer updated_by
+  }
+  orders {
+    serial id PK
+    varchar_30_ order_number
+    integer user_id
+    integer buyer_profile_id
+    integer store_id
+    integer seller_profile_id
+    varchar_80_ store_name
+    text store_logo_url
+    integer cart_id FK
+    fulfillment_type fulfillment_type
+    payment_method payment_method
+    order_status status
+    varchar_3_ currency_code
+    money subtotal
+    money delivery_fee
+    money total
+    jsonb delivery_address
+    varchar_500_ notes
+    varchar_120_ payment_reference
+    varchar_80_ idempotency_key
+    timestamp created_at
+    integer created_by
+    timestamp updated_at
+    integer updated_by
+  }
+  order_items {
+    serial id PK
+    integer order_id FK
+    integer product_id
+    varchar_120_ name
+    varchar_60_ unit_name
+    text image_url
+    money unit_price
+    integer quantity
+    money line_total
+    timestamp created_at
+    integer created_by
+    timestamp updated_at
+    integer updated_by
+  }
+  order_events {
+    serial id PK
+    integer order_id FK
+    order_status status
+    varchar_500_ note
+    order_actor_role actor_role
+    integer actor_profile_id
+    timestamp at
+    timestamp created_at
+    integer created_by
+    timestamp updated_at
+    integer updated_by
+  }
+  carts ||--o{ cart_items : "cart_id"
+  carts ||--o{ orders : "cart_id"
+  orders ||--o{ order_items : "order_id"
+  orders ||--o{ order_events : "order_id"
 ```
 
 ### Referencias lógicas entre bases

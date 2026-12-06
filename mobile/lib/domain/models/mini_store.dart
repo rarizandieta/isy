@@ -40,8 +40,11 @@ class MiniStore {
   /// URL (relativa) de la portada, o null si no tiene.
   final String? coverUrl;
 
-  /// Zonas de cobertura marcadas por la tienda (vacío si ninguna).
+  /// Condados que la tienda cubre COMPLETOS (incluye sus sectores futuros).
   final List<CoverageZone> coverageZones;
+
+  /// Sectores que la tienda cubre individualmente (de condados no completos).
+  final List<CoverageSector> coverageSectors;
 
   const MiniStore({
     required this.id,
@@ -61,7 +64,21 @@ class MiniStore {
     required this.logoUrl,
     required this.coverUrl,
     required this.coverageZones,
+    this.coverageSectors = const [],
   });
+
+  /// Una etiqueta por condado cubierto: "Condado Florenza (todo)" o
+  /// "Condado Florenza · Venecia, Rímini". Vacío si no cubre nada.
+  List<String> get coverageSummary {
+    final bySector = <String, List<CoverageSector>>{};
+    for (final s in coverageSectors) {
+      bySector.putIfAbsent(s.zoneName ?? 'Sectores', () => []).add(s);
+    }
+    return [
+      for (final z in coverageZones) '${z.name} (todo)',
+      for (final e in bySector.entries) '${e.key} · ${e.value.map((s) => s.name).join(', ')}',
+    ];
+  }
 
   factory MiniStore.fromJson(Map<String, dynamic> json) {
     final category = json['category'];
@@ -86,6 +103,12 @@ class MiniStore {
           ? (json['coverageZones'] as List)
               .whereType<Map<String, dynamic>>()
               .map(CoverageZone.fromJson)
+              .toList()
+          : const [],
+      coverageSectors: (json['coverageSectors'] is List)
+          ? (json['coverageSectors'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(CoverageSector.fromJson)
               .toList()
           : const [],
     );
@@ -131,7 +154,10 @@ class StoreDraft {
 
   // Zonas de cobertura: setCoverageZones=false -> se omite (deja igual);
   // true -> reemplaza por `coverageZoneIds` (lista, puede ir vacía = ninguna).
+  // `coverageZoneIds` = condados cubiertos COMPLETOS; `coverageSectorIds` = sectores
+  // sueltos. Ambas viajan juntas bajo `setCoverageZones`.
   final List<int>? coverageZoneIds;
+  final List<int>? coverageSectorIds;
   final bool setCoverageZones;
 
   const StoreDraft({
@@ -152,6 +178,7 @@ class StoreDraft {
     this.coverImageBase64,
     this.setCoverImage = false,
     this.coverageZoneIds,
+    this.coverageSectorIds,
     this.setCoverageZones = false,
   });
 
@@ -177,7 +204,10 @@ class StoreDraft {
     // Imágenes: solo se envían si cambiaron (null incluido = limpiar).
     if (setLogoImage) map['logoImageBase64'] = logoImageBase64;
     if (setCoverImage) map['coverImageBase64'] = coverImageBase64;
-    if (setCoverageZones) map['coverageZoneIds'] = coverageZoneIds ?? const <int>[];
+    if (setCoverageZones) {
+      map['coverageZoneIds'] = coverageZoneIds ?? const <int>[];
+      map['coverageSectorIds'] = coverageSectorIds ?? const <int>[];
+    }
     return map;
   }
 }

@@ -52,7 +52,7 @@ class ServiceRepositoryImpl implements ServiceRepository {
       _guard((t) => _api.deleteOffering(t, pageId, offeringId));
 
   @override
-  Future<Result<List<ServiceFeedItem>>> listFeed({int limit = 20, int offset = 0}) =>
+  Future<Result<ServiceFeedPage>> listFeed({int limit = 20, int offset = 0}) =>
       _guard((t) => _api.listFeed(t, limit: limit, offset: offset));
 
   @override

@@ -693,11 +693,12 @@ class _StoreInfoCarouselState extends State<_StoreInfoCarousel> {
         ],
       ));
     }
-    if (s.coverageZones.isNotEmpty) {
+    // La cobertura solo tiene sentido si la tienda entrega a domicilio.
+    if (s.deliveryOptions.contains('delivery') && s.coverageSummary.isNotEmpty) {
       panels.add(_InfoPanel(
         icon: Icons.map_outlined,
         title: 'Zonas de cobertura',
-        chips: [for (final z in s.coverageZones) (Icons.place_outlined, z.name)],
+        chips: [for (final label in s.coverageSummary) (Icons.place_outlined, label)],
       ));
     }
     return panels;

@@ -5,8 +5,9 @@ import '../../core/result.dart';
 import '../../data/repositories/service_repository.dart';
 import '../../domain/models/service_models.dart';
 
-/// ViewModel del feed público de servicios (pestaña Explorar), con paginación
-/// por `offset` y carga de la siguiente página al llegar al final.
+/// ViewModel del feed público de servicios, con paginación por `offset` y
+/// carga de la siguiente página al llegar al final (usa `total` del backend,
+/// igual que el feed de productos).
 class ServicesFeedViewModel extends ChangeNotifier {
   ServicesFeedViewModel(this._repo) {
     refresh();
@@ -25,10 +26,13 @@ class ServicesFeedViewModel extends ChangeNotifier {
   bool _loadingMore = false;
   bool get loadingMore => _loadingMore;
 
-  bool _hasMore = true;
+  int _total = 0;
+  bool get hasMore => _items.length < _total;
 
   String? _error;
   String? get error => _error;
+
+  bool get isEmpty => !_loading && _error == null && _items.isEmpty;
 
   Future<void> refresh() async {
     _loading = _items.isEmpty;
@@ -38,8 +42,8 @@ class ServicesFeedViewModel extends ChangeNotifier {
       case Ok(:final value):
         _items
           ..clear()
-          ..addAll(value);
-        _hasMore = value.length >= _pageSize;
+          ..addAll(value.items);
+        _total = value.total;
       case Err(:final failure):
         _error = messageFor(failure);
     }
@@ -48,15 +52,15 @@ class ServicesFeedViewModel extends ChangeNotifier {
   }
 
   Future<void> loadMore() async {
-    if (_loading || _loadingMore || !_hasMore) return;
+    if (_loading || _loadingMore || !hasMore) return;
     _loadingMore = true;
     notifyListeners();
     switch (await _repo.listFeed(limit: _pageSize, offset: _items.length)) {
       case Ok(:final value):
-        _items.addAll(value);
-        _hasMore = value.length >= _pageSize;
+        _items.addAll(value.items);
+        _total = value.total;
       case Err():
-        _hasMore = false;
+        break;
     }
     _loadingMore = false;
     notifyListeners();

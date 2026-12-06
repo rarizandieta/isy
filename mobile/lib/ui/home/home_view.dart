@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../data/repositories/auth_repository.dart';
+import '../../domain/models/profile.dart';
 import '../account/account_view.dart';
 import '../services/services_feed_view.dart';
+import '../shopping/carts_view.dart';
+import '../shopping/orders_view.dart';
+import '../shopping/shopping_state.dart';
 import 'feed_view.dart';
 
 /// Pantalla principal tras iniciar sesión: contenedor con la barra de
@@ -17,6 +23,7 @@ class HomeView extends StatefulWidget {
 
 class _HomeViewState extends State<HomeView> {
   int _index = 0;
+  ProfileType? _tabsFor;
 
   static const _tabs = [
     FeedView(),
@@ -31,6 +38,13 @@ class _HomeViewState extends State<HomeView> {
 
   @override
   Widget build(BuildContext context) {
+    final type = context.select<AuthRepository, ProfileType?>((a) => a.activeProfile?.type);
+    // Al cambiar de perfil la barra cambia de pestañas: se vuelve a Inicio.
+    if (_tabsFor != type) {
+      _tabsFor = type;
+      _index = 0;
+    }
+    if (type == ProfileType.buyer) return _buyer(context);
     return Scaffold(
       body: IndexedStack(index: _index, children: _tabs),
       bottomNavigationBar: NavigationBar(
@@ -53,6 +67,55 @@ class _HomeViewState extends State<HomeView> {
             label: 'Mensajes',
           ),
           NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Cuenta',
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Barra del COMPRADOR (mock): Inicio, Explorar, Carritos, Pedidos, Cuenta,
+  /// con contadores de carritos y pedidos activos.
+  Widget _buyer(BuildContext context) {
+    final shopping = context.watch<ShoppingState>();
+    Widget badge(int n, Widget icon) => n > 0 ? Badge(label: Text('$n'), child: icon) : icon;
+    return Scaffold(
+      body: IndexedStack(
+        index: _index,
+        children: [
+          const FeedView(),
+          const ServicesFeedView(),
+          Scaffold(
+            appBar: AppBar(title: const Text('Mi Carrito')),
+            body: CartsView(onGoToExplore: () => setState(() => _index = 0)),
+          ),
+          Scaffold(appBar: AppBar(title: const Text('Mis Pedidos')), body: const OrdersView()),
+          const AccountView(),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (i) => setState(() => _index = i),
+        destinations: [
+          const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Inicio'),
+          const NavigationDestination(
+            icon: Icon(Icons.search_outlined),
+            selectedIcon: Icon(Icons.search),
+            label: 'Explorar',
+          ),
+          NavigationDestination(
+            icon: badge(shopping.activeCartsCount, const Icon(Icons.shopping_cart_outlined)),
+            selectedIcon: badge(shopping.activeCartsCount, const Icon(Icons.shopping_cart)),
+            label: 'Carritos',
+          ),
+          NavigationDestination(
+            icon: badge(shopping.activeOrdersCount, const Icon(Icons.receipt_long_outlined)),
+            selectedIcon: badge(shopping.activeOrdersCount, const Icon(Icons.receipt_long)),
+            label: 'Pedidos',
+          ),
+          const NavigationDestination(
             icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person),
             label: 'Cuenta',

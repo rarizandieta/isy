@@ -28,6 +28,9 @@ class StoreRepositoryImpl implements StoreRepository {
   Future<Result<MiniStore?>> getMyStore() => _guard((token) => _api.getMyStore(token));
 
   @override
+  Future<Result<MiniStore>> getStore(int storeId) => _guard((token) => _api.getStore(token, storeId));
+
+  @override
   Future<Result<MiniStore>> createStore(StoreDraft draft) =>
       _guard((token) => _api.createStore(token, draft));
 

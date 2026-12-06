@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/store_repository.dart';
-import '../../domain/models/feed_item.dart';
-import '../../domain/models/store_product.dart';
+import '../services/services_feed_view.dart' show ServicesFeedList;
 import '../shared/widgets/isy_logo.dart';
-import '../store/product_editor_view.dart' show stockLabel;
-import '../store/store_ui.dart';
 import 'feed_view_model.dart';
+import 'products_feed.dart';
 
-/// Pestaña "Inicio": feed del marketplace con los productos publicados de todas
-/// las tiendas activas. Se autoenvuelve con su [FeedViewModel].
+/// Pestaña "Inicio": saludo, buscador y dos chips: "Mini Tiendas" (productos
+/// publicados de tiendas activas, `GET /feed`) y "Servicios" (servicios
+/// publicados, `GET /service-feed`). Ambos feeds se mantienen vivos al cambiar.
 class FeedView extends StatelessWidget {
   const FeedView({super.key});
 
@@ -23,6 +23,20 @@ class FeedView extends StatelessWidget {
   }
 }
 
+/// Tipo de publicaciones que muestra el feed.
+enum _FeedKind {
+  stores('Mini Tiendas', Icons.storefront_rounded, 'Buscar productos o tiendas…',
+      'Descubre lo que venden las tiendas cerca de ti'),
+  services('Servicios', Icons.handyman_rounded, 'Buscar servicios o proveedores…',
+      'Encuentra a quién te ayude con lo que necesitas');
+
+  const _FeedKind(this.label, this.icon, this.hint, this.tagline);
+  final String label;
+  final IconData icon;
+  final String hint;
+  final String tagline;
+}
+
 class _FeedScreen extends StatefulWidget {
   const _FeedScreen();
 
@@ -31,34 +45,18 @@ class _FeedScreen extends StatefulWidget {
 }
 
 class _FeedScreenState extends State<_FeedScreen> {
-  final ScrollController _scroll = ScrollController();
-
-  @override
-  void initState() {
-    super.initState();
-    _scroll.addListener(_onScroll);
-  }
+  final _search = TextEditingController();
+  _FeedKind _kind = _FeedKind.stores;
 
   @override
   void dispose() {
-    _scroll
-      ..removeListener(_onScroll)
-      ..dispose();
+    _search.dispose();
     super.dispose();
-  }
-
-  void _onScroll() {
-    if (!_scroll.hasClients) return;
-    final pos = _scroll.position;
-    if (pos.pixels >= pos.maxScrollExtent - 320) {
-      context.read<FeedViewModel>().loadMore();
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<FeedViewModel>();
-
+    final query = _search.text;
     return Scaffold(
       appBar: AppBar(
         title: const IsyLogo(fontSize: 24),
@@ -73,388 +71,111 @@ class _FeedScreenState extends State<_FeedScreen> {
           const SizedBox(width: 4),
         ],
       ),
-      body: _body(context, vm),
-    );
-  }
-
-  Widget _body(BuildContext context, FeedViewModel vm) {
-    if (vm.loading && vm.items.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (vm.error != null && vm.items.isEmpty) {
-      return _FeedError(message: vm.error!, onRetry: () => context.read<FeedViewModel>().load());
-    }
-
-    return RefreshIndicator(
-      onRefresh: () => context.read<FeedViewModel>().refresh(),
-      child: vm.isEmpty
-          ? const _FeedEmpty()
-          : ListView.builder(
-              controller: _scroll,
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              itemCount: vm.items.length + (vm.hasMore ? 1 : 0),
-              itemBuilder: (context, i) {
-                if (i >= vm.items.length) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 20),
-                    child: Center(
-                      child: SizedBox(
-                        height: 24,
-                        width: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2.4),
-                      ),
-                    ),
-                  );
-                }
-                final item = vm.items[i];
-                return _FeedCard(
-                  item: item,
-                  onTap: () => _showProductDetails(context, item),
-                );
-              },
-            ),
-    );
-  }
-}
-
-/// Estado vacío (dentro de un scroll para que el "pull to refresh" funcione).
-class _FeedEmpty extends StatelessWidget {
-  const _FeedEmpty();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ListView(
-      children: [
-        SizedBox(
-          height: MediaQuery.of(context).size.height * 0.7,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.storefront_outlined, size: 56, color: scheme.onSurfaceVariant),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Aún no hay productos',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Cuando las tiendas publiquen sus productos, aparecerán aquí.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: scheme.onSurfaceVariant),
-                  ),
-                ],
-              ),
+      body: Column(
+        children: [
+          _header(context),
+          Expanded(
+            child: IndexedStack(
+              index: _kind.index,
+              children: [ProductsFeedBody(query: query), ServicesFeedList(query: query)],
             ),
           ),
-        ),
-      ],
-    );
-  }
-}
-
-class _FeedError extends StatelessWidget {
-  const _FeedError({required this.message, required this.onRetry});
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.cloud_off_outlined, size: 44),
-            const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
-            FilledButton.tonal(onPressed: onRetry, child: const Text('Reintentar')),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Tarjeta de un producto del feed: encabezado de la tienda, imagen, nombre,
-/// precio (con oferta) y disponibilidad.
-class _FeedCard extends StatelessWidget {
-  const _FeedCard({required this.item, required this.onTap});
-
-  final FeedItem item;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final product = item.product;
-    final store = item.store;
-    final accent = storeAccentColor(store.accentColor);
-
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Encabezado: tienda
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-              child: Row(
-                children: [
-                  _StoreAvatar(store: store, accent: accent, radius: 20),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      store.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                    ),
-                  ),
-                  if (product.isFeatured) _FeaturedChip(color: accent),
-                ],
-              ),
-            ),
-            // Imagen del producto
-            AspectRatio(
-              aspectRatio: 16 / 10,
-              child: MediaImage(url: product.imageUrl, fit: BoxFit.cover),
-            ),
-            // Contenido
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          product.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      _PriceTag(product: product, accent: accent),
-                    ],
-                  ),
-                  if (product.description != null && product.description!.trim().isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      product.description!.trim(),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: scheme.onSurfaceVariant),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(Icons.inventory_2_outlined, size: 15, color: scheme.onSurfaceVariant),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          _availabilityLabel(product),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Avatar circular del logo de la tienda (o inicial/ícono si no tiene logo).
-class _StoreAvatar extends StatelessWidget {
-  const _StoreAvatar({required this.store, required this.accent, required this.radius});
-
-  final FeedStoreRef store;
-  final Color accent;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    final url = mediaAbsoluteUrl(store.logoUrl);
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: accent.withValues(alpha: 0.15),
-      foregroundImage: url != null ? NetworkImage(url) : null,
-      child: url == null ? Icon(Icons.storefront, size: radius, color: accent) : null,
-    );
-  }
-}
-
-class _FeaturedChip extends StatelessWidget {
-  const _FeaturedChip({required this.color});
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(999)),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.star, size: 13, color: Colors.white),
-          SizedBox(width: 3),
-          Text('Destacado', style: TextStyle(color: Colors.white, fontSize: 11)),
         ],
       ),
     );
   }
-}
 
-/// Precio efectivo (con oferta tachando el precio normal cuando aplica).
-class _PriceTag extends StatelessWidget {
-  const _PriceTag({required this.product, required this.accent});
-  final StoreProduct product;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _header(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(8)),
-          child: Text(
-            formatPrice(product.effectivePrice),
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+    final name = context.select<AuthRepository, String?>((a) => a.currentUser?.fullName);
+    final first = (name ?? '').trim().split(RegExp(r'\s+')).first;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            first.isEmpty ? '¡Hola!' : '¡Hola, $first!',
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
           ),
-        ),
-        if (product.hasOffer)
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
             child: Text(
-              formatPrice(product.price),
-              style: TextStyle(
-                fontSize: 11,
-                decoration: TextDecoration.lineThrough,
-                color: scheme.onSurfaceVariant,
-              ),
+              _kind.tagline,
+              key: ValueKey(_kind),
+              style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
             ),
           ),
-      ],
+          const SizedBox(height: 12),
+          TextField(
+            controller: _search,
+            onChanged: (_) => setState(() {}),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: _kind.hint,
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Limpiar',
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                      onPressed: () => setState(_search.clear),
+                    ),
+              filled: true,
+              fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
+              contentPadding: EdgeInsets.zero,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _kindChips(scheme),
+        ],
+      ),
     );
   }
-}
 
-String _availabilityLabel(StoreProduct p) {
-  final unit = p.unit?.name;
-  final stock = stockLabel(p.stock);
-  return unit == null || unit.isEmpty ? stock : '$stock · por $unit';
-}
-
-/// Hoja inferior con el detalle del producto (solo lectura).
-void _showProductDetails(BuildContext context, FeedItem item) {
-  final product = item.product;
-  final accent = storeAccentColor(item.store.accentColor);
-  showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (ctx) {
-      final scheme = Theme.of(ctx).colorScheme;
-      return DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.6,
-        minChildSize: 0.4,
-        maxChildSize: 0.92,
-        builder: (ctx, controller) => ListView(
-          controller: controller,
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: AspectRatio(
-                aspectRatio: 16 / 10,
-                child: MediaImage(url: product.imageUrl, fit: BoxFit.cover),
+  /// Los dos chips del feed, a lo ancho, con el seleccionado relleno.
+  Widget _kindChips(ColorScheme scheme) {
+    Widget chip(_FeedKind kind) {
+      final on = _kind == kind;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: GestureDetector(
+            onTap: () => setState(() => _kind = kind),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              height: 42,
+              decoration: BoxDecoration(
+                color: on ? scheme.primary : scheme.surface,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: on ? scheme.primary : scheme.outlineVariant),
+                boxShadow: on
+                    ? [BoxShadow(color: scheme.primary.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 3))]
+                    : null,
               ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                _StoreAvatar(store: item.store, accent: accent, radius: 16),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    item.store.name,
-                    style: TextStyle(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              product.name,
-              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  formatPrice(product.effectivePrice),
-                  style: TextStyle(color: accent, fontWeight: FontWeight.w800, fontSize: 22),
-                ),
-                if (product.hasOffer) ...[
-                  const SizedBox(width: 8),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 3),
-                    child: Text(
-                      formatPrice(product.price),
-                      style: TextStyle(
-                        decoration: TextDecoration.lineThrough,
-                        color: scheme.onSurfaceVariant,
-                      ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(kind.icon, size: 19, color: on ? scheme.onPrimary : scheme.primary),
+                  const SizedBox(width: 6),
+                  Text(
+                    kind.label,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: on ? scheme.onPrimary : scheme.onSurface,
                     ),
                   ),
                 ],
-              ],
+              ),
             ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Icon(Icons.inventory_2_outlined, size: 16, color: scheme.onSurfaceVariant),
-                const SizedBox(width: 6),
-                Text(_availabilityLabel(product), style: TextStyle(color: scheme.onSurfaceVariant)),
-              ],
-            ),
-            if (product.description != null && product.description!.trim().isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Text('Descripción', style: Theme.of(ctx).textTheme.labelLarge),
-              const SizedBox(height: 4),
-              Text(product.description!.trim()),
-            ],
-          ],
+          ),
         ),
       );
-    },
-  );
+    }
+
+    return Row(children: [chip(_FeedKind.stores), const SizedBox(width: 10), chip(_FeedKind.services)]);
+  }
 }

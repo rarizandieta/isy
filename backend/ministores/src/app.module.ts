@@ -5,7 +5,9 @@ import { HealthController } from './health.controller.js';
 import { MediaAssetEntity } from './modules/media/infrastructure/entities/media-asset.entity.js';
 import { MediaAssetVariantEntity } from './modules/media/infrastructure/entities/media-asset-variant.entity.js';
 import { AuditLogEntity } from './modules/ministores/infrastructure/entities/audit-log.entity.js';
+import { CoverageSectorEntity } from './modules/ministores/infrastructure/entities/coverage-sector.entity.js';
 import { CoverageZoneEntity } from './modules/ministores/infrastructure/entities/coverage-zone.entity.js';
+import { MiniStoreCoverageSectorEntity } from './modules/ministores/infrastructure/entities/mini-store-coverage-sector.entity.js';
 import { MiniStoreCoverageZoneEntity } from './modules/ministores/infrastructure/entities/mini-store-coverage-zone.entity.js';
 import { MiniStoreDeliveryOptionEntity } from './modules/ministores/infrastructure/entities/mini-store-delivery-option.entity.js';
 import { MiniStorePaymentMethodEntity } from './modules/ministores/infrastructure/entities/mini-store-payment-method.entity.js';
@@ -46,6 +48,8 @@ import { MinistoresModule } from './modules/ministores/ministores.module.js';
           AuditLogEntity,
           CoverageZoneEntity,
           MiniStoreCoverageZoneEntity,
+          CoverageSectorEntity,
+          MiniStoreCoverageSectorEntity,
         ],
         synchronize: false,
       }),

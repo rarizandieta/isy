@@ -20,6 +20,10 @@ services:
   gateway:
     ports:
       - "3000:3000"
+    environment:
+      # Permite que la app Flutter corriendo en el navegador (flutter run -d chrome, puerto
+      # aleatorio salvo --web-port) llame al gateway. SOLO desarrollo.
+      CORS_ORIGINS: '/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/'
 
   identity:
     ports:

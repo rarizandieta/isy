@@ -3,7 +3,9 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { MediaModule } from '../media/media.module.js';
 import { MinistoresService } from './application/ministores.service.js';
 import { AuditLogEntity } from './infrastructure/entities/audit-log.entity.js';
+import { CoverageSectorEntity } from './infrastructure/entities/coverage-sector.entity.js';
 import { CoverageZoneEntity } from './infrastructure/entities/coverage-zone.entity.js';
+import { MiniStoreCoverageSectorEntity } from './infrastructure/entities/mini-store-coverage-sector.entity.js';
 import { MiniStoreCoverageZoneEntity } from './infrastructure/entities/mini-store-coverage-zone.entity.js';
 import { MiniStoreDeliveryOptionEntity } from './infrastructure/entities/mini-store-delivery-option.entity.js';
 import { MiniStorePaymentMethodEntity } from './infrastructure/entities/mini-store-payment-method.entity.js';
@@ -36,6 +38,8 @@ import { MinistoresController } from './interfaces/http/ministores.controller.js
         AuditLogEntity,
         CoverageZoneEntity,
         MiniStoreCoverageZoneEntity,
+        CoverageSectorEntity,
+        MiniStoreCoverageSectorEntity,
       ],
       'ministores',
     ),

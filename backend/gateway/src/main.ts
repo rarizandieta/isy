@@ -53,6 +53,24 @@ async function bootstrap() {
     bodyParser: false,
   });
 
+  // 0) CORS: SOLO si se configura CORS_ORIGINS (lista separada por comas, o un regex
+  //    entre barras). Sirve para correr la app Flutter en el navegador durante el
+  //    desarrollo; en producción no se define y el gateway no emite cabeceras CORS.
+  const corsOrigins = (process.env.CORS_ORIGINS ?? '').trim();
+  if (corsOrigins) {
+    const isRegex = corsOrigins.startsWith('/') && corsOrigins.endsWith('/');
+    app.enableCors({
+      origin: isRegex
+        ? new RegExp(corsOrigins.slice(1, -1))
+        : corsOrigins.split(',').map((o) => o.trim()).filter(Boolean),
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key', CORRELATION_HEADER],
+      exposedHeaders: [CORRELATION_HEADER],
+      maxAge: 600,
+    });
+    logger.warn(`CORS habilitado para: ${corsOrigins} (solo desarrollo)`);
+  }
+
   // 1) Correlation id (todas las rutas): reusar el del cliente si es válido;
   //    si no, generar uno nuevo. Se devuelve en la respuesta.
   app.use((req: GatewayRequest, res: Response, next: NextFunction) => {
