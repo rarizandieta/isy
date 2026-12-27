@@ -37,11 +37,14 @@ La app entra siempre por el gateway, que valida el JWT e inyecta `x-user-id`, `x
 - Un prefijo de ruta nuevo también se registra en `service-routes.ts`.
 - Por servicio: `npm test`, `npm run lint`, `npm run build`. Drizzle: `npm run db:generate` tras cambiar el esquema.
 
-### Migraciones de ministores (problema conocido)
-Los servicios con Drizzle migran al arrancar; `ministores` no. En una base nueva, `/feed` da 500
-(`relation "mini_stores" does not exist`). Sus data sources (`src/database/*-data-source.ts`) buscan
-`src/**/*.ts`, que no existe en la imagen Docker: ahí las migraciones están en
-`dist/database/migrations/{ministores,media}/*.js`. Datos base: `backend/ministores/sql/dev-seed.sql`.
+### Migraciones de ministores
+Como los servicios con Drizzle, `ministores` aplica las migraciones pendientes al arrancar, antes de
+aceptar peticiones (`migrationsRun` en `src/app.module.ts`, una conexión por base: `ministores` y `media`).
+- Rutas en `src/database/migration-paths.ts`: sirven para `.ts` en local y `.js` en Docker. Las usan la app
+  y los data sources de `npm run migration:run:{ministores,media}`.
+- Migración nueva: crearla en `src/database/migrations/{ministores,media}/`; no hay que registrarla.
+- `synchronize` se queda en `false`. A diferencia de Drizzle, no crea la base si falta (lo hace `init.sql`).
+- Datos base: `backend/ministores/sql/dev-seed.sql`.
 
 ## App (`mobile/lib`)
 - `ui/<área>/`: vistas (`*_view.dart`) y view models (`*_view_model.dart`, `ChangeNotifier` + `provider`).

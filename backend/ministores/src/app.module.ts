@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import {
+  mediaMigrations,
+  ministoresMigrations,
+} from './database/migration-paths.js';
 import { HealthController } from './health.controller.js';
 import { MediaAssetEntity } from './modules/media/infrastructure/entities/media-asset.entity.js';
 import { MediaAssetVariantEntity } from './modules/media/infrastructure/entities/media-asset-variant.entity.js';
@@ -51,6 +55,8 @@ import { MinistoresModule } from './modules/ministores/ministores.module.js';
           CoverageSectorEntity,
           MiniStoreCoverageSectorEntity,
         ],
+        migrations: ministoresMigrations,
+        migrationsRun: true,
         synchronize: false,
       }),
     }),
@@ -61,6 +67,8 @@ import { MinistoresModule } from './modules/ministores/ministores.module.js';
         type: 'postgres',
         url: configService.getOrThrow<string>('MEDIA_DATABASE_URL'),
         entities: [MediaAssetEntity, MediaAssetVariantEntity],
+        migrations: mediaMigrations,
+        migrationsRun: true,
         synchronize: false,
       }),
     }),

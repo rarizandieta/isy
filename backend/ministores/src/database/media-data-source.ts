@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
+import { mediaMigrations } from './migration-paths.js';
 
 const mediaDatabaseUrl = process.env.MEDIA_DATABASE_URL;
 
@@ -11,7 +12,7 @@ export default new DataSource({
   type: 'postgres',
   url: mediaDatabaseUrl,
   entities: [],
-  migrations: ['src/database/migrations/media/*.ts'],
+  migrations: mediaMigrations,
   synchronize: false,
   logging: false,
 });
