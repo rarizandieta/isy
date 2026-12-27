@@ -36,7 +36,8 @@ class OutlinedCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6)),
       ),
-      child: child,
+      // Para que los ListTile de dentro muestren el efecto al tocarlos.
+      child: Material(type: MaterialType.transparency, child: child),
     );
   }
 }

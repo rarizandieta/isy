@@ -64,16 +64,23 @@ class FeedItem {
   }
 }
 
+/// Tienda que coincide con una búsqueda, con sus productos publicados.
+typedef FeedStoreMatch = ({FeedStoreRef store, int count});
+
 /// Página del feed (paginación por `offset`). `total` es el número total de
 /// productos publicados disponibles, para saber si hay más que cargar.
 class FeedPage {
   final List<FeedItem> items;
+
+  /// Tiendas que coinciden con la búsqueda (solo en la primera página de una búsqueda).
+  final List<FeedStoreMatch> stores;
   final int total;
   final int limit;
   final int offset;
 
   const FeedPage({
     required this.items,
+    required this.stores,
     required this.total,
     required this.limit,
     required this.offset,
@@ -81,9 +88,16 @@ class FeedPage {
 
   factory FeedPage.fromJson(Map<String, dynamic> json) {
     final itemsJson = json['items'];
+    final storesJson = json['stores'];
     return FeedPage(
       items: itemsJson is List
           ? itemsJson.whereType<Map<String, dynamic>>().map(FeedItem.fromJson).toList()
+          : const [],
+      stores: storesJson is List
+          ? [
+              for (final s in storesJson.whereType<Map<String, dynamic>>())
+                (store: FeedStoreRef.fromJson(s), count: _asInt(s['productCount'])),
+            ]
           : const [],
       total: _asInt(json['total']),
       limit: _asInt(json['limit']),

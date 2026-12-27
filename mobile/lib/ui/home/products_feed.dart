@@ -33,10 +33,7 @@ enum ProductFilter {
 /// Cuerpo del chip "Mini Tiendas": filtros, carrusel de tiendas, destacados y
 /// cuadrícula de productos. Usa el [FeedViewModel] del ancestro.
 class ProductsFeedBody extends StatefulWidget {
-  const ProductsFeedBody({super.key, required this.query});
-
-  /// Texto de búsqueda del encabezado (filtra lo cargado por nombre/tienda).
-  final String query;
+  const ProductsFeedBody({super.key});
 
   @override
   State<ProductsFeedBody> createState() => _ProductsFeedBodyState();
@@ -66,24 +63,28 @@ class _ProductsFeedBodyState extends State<ProductsFeedBody> {
       );
     }
 
-    final q = widget.query.trim().toLowerCase();
+    final q = vm.query;
     final all = vm.items;
-    final stores = <int, ({FeedStoreRef store, int count})>{};
-    for (final i in all) {
-      final prev = stores[i.store.id];
-      stores[i.store.id] = (store: i.store, count: (prev?.count ?? 0) + 1);
+    final stores = <int, FeedStoreMatch>{};
+    if (q.isNotEmpty) {
+      for (final s in vm.stores) {
+        stores[s.store.id] = s;
+      }
+    } else {
+      for (final i in all) {
+        final prev = stores[i.store.id];
+        stores[i.store.id] = (store: i.store, count: (prev?.count ?? 0) + 1);
+      }
     }
+    // La tienda elegida solo filtra mientras esté a la vista en el carrusel.
+    final storeId = stores.containsKey(_storeId) ? _storeId : null;
     final items = all.where((i) {
-      if (_storeId != null && i.store.id != _storeId) return false;
-      if (!_filter.matches(i.product)) return false;
-      if (q.isEmpty) return true;
-      return i.product.name.toLowerCase().contains(q) ||
-          (i.product.description ?? '').toLowerCase().contains(q) ||
-          i.store.name.toLowerCase().contains(q);
+      if (storeId != null && i.store.id != storeId) return false;
+      return _filter.matches(i.product);
     }).toList();
-    final browsing = q.isEmpty && _filter == ProductFilter.all && _storeId == null;
+    final browsing = q.isEmpty && _filter == ProductFilter.all && storeId == null;
     final featured = all.where((i) => i.product.isFeatured).take(10).toList();
-    final selectedStore = _storeId == null ? null : stores[_storeId]?.store;
+    final selectedStore = stores[storeId]?.store;
 
     return RefreshIndicator(
       onRefresh: vm.refresh,
@@ -107,7 +108,8 @@ class _ProductsFeedBodyState extends State<ProductsFeedBody> {
                 ),
               ),
             ),
-            if (all.isEmpty)
+            if (vm.loading) const SliverToBoxAdapter(child: LinearProgressIndicator(minHeight: 2)),
+            if (all.isEmpty && q.isEmpty)
               const SliverToBoxAdapter(
                 child: FeedNoResults(
                   icon: Icons.storefront_outlined,
@@ -115,12 +117,12 @@ class _ProductsFeedBodyState extends State<ProductsFeedBody> {
                   message: 'Cuando las tiendas publiquen sus productos, aparecerán aquí.',
                 ),
               ),
-            if (stores.isNotEmpty && q.isEmpty) ...[
+            if (stores.isNotEmpty) ...[
               FeedSectionHeader(
-                'Tiendas en Isy',
+                q.isEmpty ? 'Tiendas en Isy' : 'Tiendas que coinciden',
                 icon: Icons.storefront_rounded,
-                trailing: _storeId == null ? '${stores.length}' : 'Ver todas',
-                onTrailing: _storeId == null ? null : () => setState(() => _storeId = null),
+                trailing: storeId == null ? '${stores.length}' : 'Ver todas',
+                onTrailing: storeId == null ? null : () => setState(() => _storeId = null),
               ).sliver,
               SliverToBoxAdapter(child: _storesCarousel(stores.values.toList())),
             ],
@@ -130,20 +132,20 @@ class _ProductsFeedBodyState extends State<ProductsFeedBody> {
             ],
             if (all.isNotEmpty)
               FeedSectionHeader(
-                q.isNotEmpty
-                    ? 'Resultados para "${widget.query.trim()}"'
-                    : selectedStore != null
-                        ? selectedStore.name
+                selectedStore != null
+                    ? selectedStore.name
+                    : q.isNotEmpty
+                        ? 'Resultados para "$q"'
                         : browsing
                             ? 'Recién publicados'
                             : _filter.label,
                 icon: browsing ? Icons.new_releases_rounded : null,
-                trailing: '${items.length} ${items.length == 1 ? 'producto' : 'productos'}',
+                trailing: _countLabel(q.isNotEmpty && storeId == null && _filter == ProductFilter.all ? vm.total : items.length),
               ).sliver,
-            if (all.isNotEmpty && items.isEmpty)
-              const SliverToBoxAdapter(
+            if (items.isEmpty && (all.isNotEmpty || q.isNotEmpty))
+              SliverToBoxAdapter(
                 child: FeedNoResults(
-                  title: 'No encontramos productos',
+                  title: q.isEmpty ? 'No encontramos productos' : 'No encontramos productos para "$q"',
                   message: 'Prueba con otro filtro o búsqueda.',
                 ),
               ),
@@ -170,7 +172,9 @@ class _ProductsFeedBodyState extends State<ProductsFeedBody> {
     );
   }
 
-  Widget _storesCarousel(List<({FeedStoreRef store, int count})> stores) {
+  String _countLabel(int n) => '$n ${n == 1 ? 'producto' : 'productos'}';
+
+  Widget _storesCarousel(List<FeedStoreMatch> stores) {
     return SizedBox(
       height: 132,
       child: ListView.separated(

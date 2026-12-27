@@ -166,6 +166,8 @@ class BuyerAddress {
   final double? longitude;
   final bool isDefault;
 
+  bool get hasLocation => latitude != null && longitude != null;
+
   /// "14 calle 3-45, Condado Almería, Zona 10, Guatemala".
   String get fullAddress => [addressLine1, addressLine2, zone, city, state]
       .whereType<String>()
@@ -205,6 +207,8 @@ class AddressDraft {
     this.addressLine1 = '',
     this.addressLine2 = '',
     this.reference = '',
+    this.latitude,
+    this.longitude,
     this.isDefault = false,
   });
 
@@ -219,7 +223,11 @@ class AddressDraft {
   String addressLine1;
   String addressLine2;
   String reference;
+  double? latitude;
+  double? longitude;
   bool isDefault;
+
+  bool get hasLocation => latitude != null && longitude != null;
 
   factory AddressDraft.fromAddress(BuyerAddress a) => AddressDraft(
         label: a.label,
@@ -233,12 +241,17 @@ class AddressDraft {
         addressLine1: a.addressLine1,
         addressLine2: a.addressLine2 ?? '',
         reference: a.reference ?? '',
+        latitude: a.latitude,
+        longitude: a.longitude,
         isDefault: a.isDefault,
       );
 
   /// En edición, los opcionales vacíos viajan como null (los borra).
   Map<String, dynamic> toJson({required bool editing}) {
     Object? opt(String v) => v.trim().isEmpty ? (editing ? null : _omit) : v.trim();
+    // El backend acepta 7 decimales (~1 cm) y exige latitud y longitud juntas.
+    Object? coord(double? v) =>
+        hasLocation ? double.parse(v!.toStringAsFixed(7)) : (editing ? null : _omit);
     final map = <String, dynamic>{
       'label': label.trim(),
       'addressType': addressType.wire,
@@ -251,6 +264,8 @@ class AddressDraft {
       'addressLine1': addressLine1.trim(),
       'addressLine2': opt(addressLine2),
       'reference': opt(reference),
+      'latitude': coord(latitude),
+      'longitude': coord(longitude),
       if (!editing || isDefault) 'isDefault': isDefault,
     };
     map.removeWhere((_, v) => identical(v, _omit));

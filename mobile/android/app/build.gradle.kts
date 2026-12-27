@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -6,8 +7,16 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// API key de Google Maps leída desde android/local.properties (NO versionado).
-val mapsApiKey: String = Properties().apply {
+// API key de Google Maps: de env.json (--dart-define-from-file=env.json) o, si no
+// viene ahí, de android/local.properties. Ninguno de los dos se versiona.
+val mapsApiKeyFromDart: String? = (project.findProperty("dart-defines") as String?)
+    ?.split(",")
+    ?.map { String(Base64.getDecoder().decode(it)) }
+    ?.firstOrNull { it.startsWith("MAPS_API_KEY=") }
+    ?.substringAfter("=")
+    ?.takeIf { it.isNotBlank() }
+
+val mapsApiKey: String = mapsApiKeyFromDart ?: Properties().apply {
     val propsFile = rootProject.file("local.properties")
     if (propsFile.exists()) propsFile.inputStream().use { load(it) }
 }.getProperty("MAPS_API_KEY", "")

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../domain/models/coverage_zone.dart';
+import '../maps/map_gate.dart';
 
 const Color _kCovered = Color(0xFF2E7D32);
 
@@ -142,17 +143,19 @@ class _CoveragePickerState extends State<CoveragePicker> {
       borderRadius: BorderRadius.circular(14),
       child: SizedBox(
         height: 260,
-        child: GoogleMap(
-          initialCameraPosition: CameraPosition(target: LatLng(lat, lng), zoom: 15),
-          onMapCreated: (c) => _map = c,
-          polygons: _polygons(),
-          markers: _markers(),
-          myLocationButtonEnabled: false,
-          zoomControlsEnabled: false,
-          mapToolbarEnabled: false,
-          gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
-            Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer()),
-          },
+        child: MapGate(
+          builder: (_) => GoogleMap(
+            initialCameraPosition: CameraPosition(target: LatLng(lat, lng), zoom: 15),
+            onMapCreated: (c) => _map = c,
+            polygons: _polygons(),
+            markers: _markers(),
+            myLocationButtonEnabled: false,
+            zoomControlsEnabled: false,
+            mapToolbarEnabled: false,
+            gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+              Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer()),
+            },
+          ),
         ),
       ),
     );

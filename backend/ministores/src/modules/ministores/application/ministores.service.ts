@@ -30,6 +30,7 @@ import { StoreCategoryEntity } from '../infrastructure/entities/store-category.e
 import { StoreProductEntity } from '../infrastructure/entities/store-product.entity.js';
 import { StoreProductTagEntity } from '../infrastructure/entities/store-product-tag.entity.js';
 import { StoreSectionEntity } from '../infrastructure/entities/store-section.entity.js';
+import { containsPattern, normalizedSql, searchWords } from './feed-search.js';
 
 interface ActorContext {
   actorProfileId: number | null;
@@ -1016,21 +1017,26 @@ export class MinistoresService {
    * referencia ligera de la tienda (id, nombre, slug, logoUrl, accentColor)
    * para pintar el encabezado de la tarjeta. Es agnóstico del perfil: no filtra
    * por vendedor ni requiere identidad.
+   *
+   * Con `query`, solo los productos que contienen TODAS las palabras (ver
+   * searchFeedProducts); la primera página trae además en `stores` las tiendas
+   * que coinciden, aunque no tengan productos publicados.
    */
-  async listFeed(params: { limit?: number; offset?: number } = {}) {
+  async listFeed(params: { limit?: number; offset?: number; query?: string } = {}) {
     const rawLimit = Number(params.limit);
     const limit = Number.isFinite(rawLimit)
       ? Math.min(Math.max(Math.trunc(rawLimit), 1), 50)
       : 20;
     const rawOffset = Number(params.offset);
     const offset = Number.isFinite(rawOffset) ? Math.max(Math.trunc(rawOffset), 0) : 0;
+    const words = searchWords(params.query);
 
     // Tiendas activas (no borradas): referencia ligera para el encabezado.
     const stores = await this.miniStoreRepository.find({
       where: { status: StoreStatus.ACTIVE, deletedAt: IsNull() },
     });
     if (stores.length === 0) {
-      return { items: [], total: 0, limit, offset };
+      return { items: [], stores: [], total: 0, limit, offset };
     }
     const storeById = new Map(
       stores.map((store) => [
@@ -1046,16 +1052,19 @@ export class MinistoresService {
     );
 
     // Productos publicados de esas tiendas, paginados, más nuevos primero.
-    const [products, total] = await this.storeProductRepository.findAndCount({
-      where: {
-        storeId: In(stores.map((store) => store.id)),
-        status: ProductStatus.PUBLISHED,
-        deletedAt: IsNull(),
-      },
-      order: { id: 'DESC' },
-      skip: offset,
-      take: limit,
-    });
+    const [products, total] = words.length
+      ? await this.searchFeedProducts(words, limit, offset)
+      : await this.storeProductRepository.findAndCount({
+          where: {
+            storeId: In(stores.map((store) => store.id)),
+            status: ProductStatus.PUBLISHED,
+            deletedAt: IsNull(),
+          },
+          order: { id: 'DESC' },
+          skip: offset,
+          take: limit,
+        });
+    const matches = words.length && offset === 0 ? await this.searchFeedStores(words) : [];
 
     const unitIds = [...new Set(products.map((product) => product.unitId))];
     const units = unitIds.length
@@ -1069,7 +1078,63 @@ export class MinistoresService {
       store: storeById.get(product.storeId) ?? null,
     }));
 
-    return { items, total, limit, offset };
+    return {
+      items,
+      stores: matches.map(({ id, productCount }) => ({ ...storeById.get(id), productCount })),
+      total,
+      limit,
+      offset,
+    };
+  }
+
+  /**
+   * Productos del feed que contienen todas las palabras, cada una en cualquiera
+   * de: nombre, descripción, tienda, categoría de la tienda o etiquetas.
+   */
+  private async searchFeedProducts(words: string[], limit: number, offset: number) {
+    const text = normalizedSql(`concat_ws(' ', product.name, product.description, store.name, category.name,
+      (SELECT string_agg(tag.name, ' ') FROM store_product_tags link
+        JOIN product_tags tag ON tag.id = link.tag_id AND tag.is_active
+        WHERE link.product_id = product.id))`);
+    const search = this.storeProductRepository
+      .createQueryBuilder('product')
+      .innerJoin(MiniStoreEntity, 'store', 'store.id = product.storeId')
+      .innerJoin(StoreCategoryEntity, 'category', 'category.id = store.categoryId')
+      .where('store.status = :active AND store.deletedAt IS NULL', { active: StoreStatus.ACTIVE })
+      .andWhere('product.status = :published AND product.deletedAt IS NULL', {
+        published: ProductStatus.PUBLISHED,
+      });
+    words.forEach((word, i) => {
+      search.andWhere(`${text} LIKE :word${i}`, { [`word${i}`]: containsPattern(word) });
+    });
+    return search.orderBy('product.id', 'DESC').offset(offset).limit(limit).getManyAndCount();
+  }
+
+  /** Tiendas activas cuyo nombre o categoría contiene todas las palabras (máx. 10). */
+  private async searchFeedStores(words: string[]) {
+    const text = normalizedSql(`concat_ws(' ', store.name, category.name)`);
+    const search = this.miniStoreRepository
+      .createQueryBuilder('store')
+      .select('store.id', 'id')
+      .addSelect(
+        (count) =>
+          count
+            .select('COUNT(*)')
+            .from(StoreProductEntity, 'product')
+            .where('product.storeId = store.id AND product.deletedAt IS NULL')
+            .andWhere('product.status = :published', { published: ProductStatus.PUBLISHED }),
+        'productCount',
+      )
+      .innerJoin(StoreCategoryEntity, 'category', 'category.id = store.categoryId')
+      .where('store.status = :active AND store.deletedAt IS NULL', { active: StoreStatus.ACTIVE });
+    words.forEach((word, i) => {
+      search.andWhere(`${text} LIKE :word${i}`, { [`word${i}`]: containsPattern(word) });
+    });
+    const rows = await search
+      .orderBy('store.name', 'ASC')
+      .limit(10)
+      .getRawMany<{ id: string; productCount: string }>();
+    return rows.map((row) => ({ id: row.id, productCount: Number(row.productCount) }));
   }
 
   async createStoreSection(input: CreateStoreSectionInput) {

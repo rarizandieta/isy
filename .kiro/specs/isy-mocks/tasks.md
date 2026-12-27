@@ -235,10 +235,12 @@ requisitos que cubre. El objetivo es un prototipo que levante en Chrome (web) co
   - [x] 35.3 Conexión en gateway (`/addresses`, `/carts`, `/orders`, protegidas), docker-compose, `init.sql`
 - [x] 36. Autorización con el gateway: comprador (`buyer`) dueño por `x-user-id`; vendedor (`seller`) por `seller_profile_id`; lo ajeno = 404
 - [x] 37. Direcciones (R28): CRUD, una predeterminada por usuario (índice parcial), coordenadas válidas
+  - [x] 37.1 App: marcar la ubicación en el mapa (Google Maps) y "Usar mi ubicación actual"
 - [x] 38. Carritos por tienda (R27): uno activo por tienda, precio/stock/estado consultados a ministores
 - [x] 39. Checkout (R29): revalidación completa, `expectedTotal`, tarifas del servidor, transacción con bloqueo, `Idempotency-Key`, snapshots
 - [x] 40. Pedidos (R30): bandejas comprador/vendedor con `counts`, detalle con `allowedActions`, máquina de estados por rol
 - [ ] 41. Pendiente / siguientes pasos
+  - [x] 41.0 Búsqueda del Home en el servidor (R24.3): `GET /feed?q=` por producto, descripción, tienda, etiquetas y categoría
   - [x] 41.1 Pantallas en `mobile/` (comprador: explorar, carrito, checkout, pedidos; vendedor: bandeja de pedidos)
   - [ ] 41.2 Notificaciones de compra (R31): el backend aún no las genera
   - [ ] 41.3 Impedir que un usuario compre en su propia tienda (ministores no guarda el usuario dueño)

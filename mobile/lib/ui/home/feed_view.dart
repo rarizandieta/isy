@@ -54,6 +54,12 @@ class _FeedScreenState extends State<_FeedScreen> {
     super.dispose();
   }
 
+  /// Servicios filtra lo cargado al momento; productos y tiendas buscan en el servidor.
+  void _onSearchChanged(String text) {
+    setState(() {});
+    context.read<FeedViewModel>().search(text);
+  }
+
   @override
   Widget build(BuildContext context) {
     final query = _search.text;
@@ -77,7 +83,7 @@ class _FeedScreenState extends State<_FeedScreen> {
           Expanded(
             child: IndexedStack(
               index: _kind.index,
-              children: [ProductsFeedBody(query: query), ServicesFeedList(query: query)],
+              children: [const ProductsFeedBody(), ServicesFeedList(query: query)],
             ),
           ),
         ],
@@ -109,7 +115,7 @@ class _FeedScreenState extends State<_FeedScreen> {
           const SizedBox(height: 12),
           TextField(
             controller: _search,
-            onChanged: (_) => setState(() {}),
+            onChanged: _onSearchChanged,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               hintText: _kind.hint,
@@ -119,7 +125,10 @@ class _FeedScreenState extends State<_FeedScreen> {
                   : IconButton(
                       tooltip: 'Limpiar',
                       icon: const Icon(Icons.close_rounded, size: 20),
-                      onPressed: () => setState(_search.clear),
+                      onPressed: () {
+                        _search.clear();
+                        _onSearchChanged('');
+                      },
                     ),
               filled: true,
               fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.6),

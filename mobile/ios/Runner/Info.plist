@@ -6,6 +6,10 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Isy usa la cámara para tomar la foto de portada o el logo de tu Mini Tienda.</string>
+	<key>DartDefines</key>
+	<string>$(DART_DEFINES)</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Isy usa tu ubicación para marcar tu dirección de entrega en el mapa.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Isy accede a tus fotos para elegir la portada o el logo de tu Mini Tienda.</string>
 	<key>CFBundleDevelopmentRegion</key>

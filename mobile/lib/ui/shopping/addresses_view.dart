@@ -206,6 +206,7 @@ class _AddressCard extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(a.fullAddress, style: const TextStyle(fontSize: 13.5)),
                         if (a.reference != null) Text('Ref: ${a.reference}', style: muted),
+                        if (a.hasLocation) Text('Ubicación marcada en el mapa', style: muted),
                         Text('Contacto: ${a.contactName}${a.phone == null ? '' : ' · ${a.phone}'}', style: muted),
                       ],
                     ),

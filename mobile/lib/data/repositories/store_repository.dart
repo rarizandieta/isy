@@ -11,7 +11,7 @@ import '../../domain/models/store_section.dart';
 /// que estas operaciones actúan siempre sobre el PERFIL ACTIVO.
 abstract class StoreRepository {
   /// Feed público del marketplace (productos publicados de tiendas activas).
-  Future<Result<FeedPage>> listFeed({int limit, int offset});
+  Future<Result<FeedPage>> listFeed({int limit, int offset, String query});
 
   /// Mini Tienda del perfil activo, o null si aún no tiene.
   Future<Result<MiniStore?>> getMyStore();

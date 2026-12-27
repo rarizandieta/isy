@@ -16,6 +16,8 @@ docker compose up -d gateway adminer        # backend completo, sin nginx (requi
 cd mobile && flutter run -d chrome --web-port 5050
 ```
 - Gateway: http://localhost:3000/health. Adminer: http://localhost:8080 (`isy`/`isy`).
+- Mapas (Google Maps): copiar `mobile/env.example.json` a `mobile/env.json` (no versionado), poner la clave y
+  añadir `--dart-define-from-file=env.json` a `flutter run`. Sin clave, web e iOS muestran un aviso en vez del mapa.
 - El puerto 5000 lo ocupa AirPlay en macOS.
 - Aplicar cambios de un servicio: `docker compose up -d --build <servicio>`.
 - Nunca usar `docker compose down -v` sin permiso: borra la base de datos y las imágenes subidas.

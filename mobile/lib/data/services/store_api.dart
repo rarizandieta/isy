@@ -32,15 +32,17 @@ class StoreApi extends JsonApi {
   /// GET /feed -> feed público del marketplace (productos publicados de tiendas
   /// activas), paginado por `offset`. Es una ruta pública en el gateway; se
   /// envía el token igualmente (inofensivo) para reutilizar el patrón común.
-  Future<FeedPage> listFeed(String accessToken, {int limit = 20, int offset = 0}) async {
+  /// [query] busca en el servidor por producto, tienda, etiquetas y categoría.
+  Future<FeedPage> listFeed(String accessToken, {int limit = 20, int offset = 0, String query = ''}) async {
+    final search = query.isEmpty ? '' : '&q=${Uri.encodeQueryComponent(query)}';
     final decoded = await sendRaw(
       () => httpClient.get(
-        uri('/feed?limit=$limit&offset=$offset'),
+        uri('/feed?limit=$limit&offset=$offset$search'),
         headers: bearer(accessToken),
       ),
     );
     if (decoded is Map<String, dynamic>) return FeedPage.fromJson(decoded);
-    return const FeedPage(items: [], total: 0, limit: 0, offset: 0);
+    return const FeedPage(items: [], stores: [], total: 0, limit: 0, offset: 0);
   }
 
   /// GET /stores/mine -> la Mini Tienda del perfil activo, o null si no tiene

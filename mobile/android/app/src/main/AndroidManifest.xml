@@ -3,6 +3,9 @@
          de ejecución al momento de capturar. La galería usa el Android Photo
          Picker, que NO requiere permisos de almacenamiento ni de fotos. -->
     <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- "Usar mi ubicación actual" al marcar una dirección en el mapa. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <!-- La cámara no es obligatoria para instalar la app. -->
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
 
@@ -10,7 +13,7 @@
         android:label="isy"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
-        <!-- Google Maps SDK: la key viene de local.properties vía manifestPlaceholders. -->
+        <!-- Google Maps SDK: la key viene de env.json o local.properties vía manifestPlaceholders. -->
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${MAPS_API_KEY}"/>

@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
 import 'package:provider/provider.dart';
 
 import '../../core/errors/error_mapper.dart';
 import '../../core/result.dart';
 import '../../data/repositories/shopping_repository.dart';
 import '../../domain/models/shopping_models.dart';
+import '../maps/location_picker_view.dart';
 import 'shopping_ui.dart';
 
-/// Crear / editar una dirección (réplica del mock `AddressFormScreen`, sin mapa).
+/// Crear / editar una dirección (réplica del mock `AddressFormScreen`).
 /// Devuelve la [BuyerAddress] guardada al cerrar.
 class AddressFormView extends StatefulWidget {
   const AddressFormView({super.key, this.address});
@@ -42,6 +44,27 @@ class _AddressFormViewState extends State<AddressFormView> {
         showSnack(context, messageFor(failure));
     }
   }
+
+  Future<void> _pickLocation() async {
+    final point = await Navigator.push<LatLng>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LocationPickerView(
+          initial: _draft.hasLocation ? LatLng(_draft.latitude!, _draft.longitude!) : null,
+        ),
+      ),
+    );
+    if (point == null || !mounted) return;
+    setState(() {
+      _draft.latitude = point.latitude;
+      _draft.longitude = point.longitude;
+    });
+  }
+
+  void _clearLocation() => setState(() {
+        _draft.latitude = null;
+        _draft.longitude = null;
+      });
 
   String? _required(String? v, String message) => (v == null || v.trim().isEmpty) ? message : null;
 
@@ -98,6 +121,8 @@ class _AddressFormViewState extends State<AddressFormView> {
                   ),
               ],
             ),
+            const SizedBox(height: 18),
+            _locationCard(),
             const SizedBox(height: 18),
             ..._fields(),
             _defaultSwitch(),
@@ -196,6 +221,32 @@ class _AddressFormViewState extends State<AddressFormView> {
         onSaved: (v) => d.phone = v,
       ),
     ];
+  }
+
+  Widget _locationCard() {
+    final d = _draft;
+    return OutlinedCard(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      child: ListTile(
+        onTap: _pickLocation,
+        leading: Icon(
+          d.hasLocation ? Icons.location_on : Icons.add_location_alt_outlined,
+          color: d.hasLocation ? kMoneyGreen : Theme.of(context).colorScheme.primary,
+        ),
+        title: Text(
+          d.hasLocation ? 'Ubicación marcada' : 'Marcar en el mapa (opcional)',
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(
+          d.hasLocation
+              ? '${d.latitude!.toStringAsFixed(5)}, ${d.longitude!.toStringAsFixed(5)} · Toca para cambiarla'
+              : 'Ayuda a que tu pedido llegue al lugar exacto',
+        ),
+        trailing: d.hasLocation
+            ? IconButton(tooltip: 'Quitar ubicación', onPressed: _clearLocation, icon: const Icon(Icons.close))
+            : const Icon(Icons.chevron_right),
+      ),
+    );
   }
 
   Widget _defaultSwitch() {

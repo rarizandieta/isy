@@ -21,8 +21,8 @@ class StoreRepositoryImpl implements StoreRepository {
   final AuthRepository _auth;
 
   @override
-  Future<Result<FeedPage>> listFeed({int limit = 20, int offset = 0}) =>
-      _guard((token) => _api.listFeed(token, limit: limit, offset: offset));
+  Future<Result<FeedPage>> listFeed({int limit = 20, int offset = 0, String query = ''}) =>
+      _guard((token) => _api.listFeed(token, limit: limit, offset: offset, query: query));
 
   @override
   Future<Result<MiniStore?>> getMyStore() => _guard((token) => _api.getMyStore(token));
