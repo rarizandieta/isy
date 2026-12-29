@@ -2,6 +2,8 @@
 /// Los enums conservan el valor "wire" del backend para (de)serializar.
 library;
 
+import 'coverage_zone.dart';
+
 double? _toDouble(Object? v) {
   if (v == null) return null;
   if (v is num) return v.toDouble();
@@ -385,6 +387,8 @@ class ServicePage {
     required this.isAvailable,
     this.schedule,
     this.zone,
+    this.coverageZones = const [],
+    this.coverageSectors = const [],
     this.logoUrl,
     this.coverUrl,
     required this.modes,
@@ -404,7 +408,18 @@ class ServicePage {
   final String accentColor;
   final bool isAvailable;
   final String? schedule;
+
+  /// Texto libre HEREDADO (ya no se edita). Se muestra solo si no hay cobertura.
   final String? zone;
+
+  /// Cobertura de entrega (solo con la modalidad a domicilio): condados completos y
+  /// sectores sueltos, ya con nombre. Los ids vienen del catálogo de ministores.
+  final List<({int id, String name})> coverageZones;
+  final List<CoverageSector> coverageSectors;
+
+  /// Una etiqueta por condado cubierto (vacío si no hay cobertura).
+  List<String> get coverageSummary =>
+      buildCoverageSummary(zoneNames: coverageZones.map((z) => z.name), sectors: coverageSectors);
 
   /// URLs relativas (/service-images/:id); se resuelven con mediaAbsoluteUrl.
   final String? logoUrl;
@@ -427,6 +442,14 @@ class ServicePage {
         isAvailable: j['isAvailable'] != false,
         schedule: j['schedule'] as String?,
         zone: j['zone'] as String?,
+        coverageZones: [
+          for (final z in (j['coverageZones'] as List? ?? const []).whereType<Map<String, dynamic>>())
+            (id: _toInt(z['id']) ?? 0, name: (z['name'] ?? '').toString()),
+        ],
+        coverageSectors: (j['coverageSectors'] as List? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(CoverageSector.fromJson)
+            .toList(),
         logoUrl: j['logoUrl'] as String?,
         coverUrl: j['coverUrl'] as String?,
         modes: (j['modes'] as List? ?? const []).map(ServiceMode.parse).toList(),
@@ -450,7 +473,8 @@ class PageDraft {
     this.accentColor = '#EF6C00',
     this.isAvailable = true,
     this.schedule = '',
-    this.zone = '',
+    Set<int>? coverageZoneIds,
+    Set<int>? coverageSectorIds,
     List<ServiceMode>? modes,
     List<PaymentMethod>? paymentMethods,
     this.templateId,
@@ -458,7 +482,9 @@ class PageDraft {
     this.setLogoImage = false,
     this.coverImageBase64,
     this.setCoverImage = false,
-  })  : modes = modes ?? [ServiceMode.inPerson],
+  })  : coverageZoneIds = coverageZoneIds ?? {},
+        coverageSectorIds = coverageSectorIds ?? {},
+        modes = modes ?? [ServiceMode.inPerson],
         paymentMethods = paymentMethods ?? [PaymentMethod.cash];
 
   String name;
@@ -468,7 +494,11 @@ class PageDraft {
   String accentColor;
   bool isAvailable;
   String schedule;
-  String zone;
+
+  /// Cobertura de entrega: condados completos y sectores sueltos (ids del catálogo).
+  /// Solo aplica con la modalidad a domicilio; si no está marcada, viaja vacía.
+  final Set<int> coverageZoneIds;
+  final Set<int> coverageSectorIds;
   List<ServiceMode> modes;
   List<PaymentMethod> paymentMethods;
 
@@ -493,10 +523,13 @@ class PageDraft {
         accentColor: p.accentColor,
         isAvailable: p.isAvailable,
         schedule: p.schedule ?? '',
-        zone: p.zone ?? '',
+        coverageZoneIds: {...p.coverageZones.map((z) => z.id)},
+        coverageSectorIds: {...p.coverageSectors.map((s) => s.id)},
         modes: [...p.modes],
         paymentMethods: [...p.paymentMethods],
       );
+
+  bool get atClient => modes.contains(ServiceMode.atClient);
 
   Map<String, dynamic> toJson({bool create = false}) => {
         'name': name.trim(),
@@ -506,7 +539,8 @@ class PageDraft {
         'accentColor': accentColor,
         'isAvailable': isAvailable,
         'schedule': schedule.trim(),
-        'zone': zone.trim(),
+        'coverageZoneIds': atClient ? coverageZoneIds.toList() : const <int>[],
+        'coverageSectorIds': atClient ? coverageSectorIds.toList() : const <int>[],
         'modes': modes.map((m) => m.wire).toList(),
         'paymentMethods': paymentMethods.map((m) => m.wire).toList(),
         if (create && templateId != null) 'templateId': templateId,

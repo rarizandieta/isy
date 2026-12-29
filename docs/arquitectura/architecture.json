@@ -1,6 +1,6 @@
 {
   "project": "Isy",
-  "generatedAt": "2026-11-24T19:10:29.653Z",
+  "generatedAt": "2026-12-06T22:50:31.281Z",
   "sources": [
     "backend/gateway/src",
     "backend/gateway/src/gateway-context.ts",
@@ -154,6 +154,11 @@
           "key": "JWT_SECRET",
           "value": "••••••",
           "masked": true
+        },
+        {
+          "key": "CORS_ORIGINS",
+          "value": "/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/",
+          "masked": false
         }
       ],
       "dependsOn": [
@@ -494,7 +499,7 @@
       "kind": "database",
       "layer": 4,
       "parent": "postgres",
-      "subtitle": "TypeORM · 12 tablas",
+      "subtitle": "TypeORM · 14 tablas",
       "description": "Base de datos del servicio ministores.",
       "owner": "ministores"
     },
@@ -972,6 +977,10 @@
     }
   ],
   "pipeline": [
+    {
+      "n": 0,
+      "text": "CORS: SOLO si se configura CORS_ORIGINS (lista separada por comas, o un regex entre barras). Sirve para correr la app Flutter en el navegador durante el desarrollo; en producción no se define y el gateway no emite cabeceras CORS."
+    },
     {
       "n": 1,
       "text": "Correlation id (todas las rutas): reusar el del cliente si es válido; si no, generar uno nuevo. Se devuelve en la respuesta."
@@ -4658,6 +4667,216 @@
               "file": "backend/ministores/src/modules/ministores/application/ministores.service.ts"
             }
           ]
+        },
+        {
+          "name": "coverage_sectors",
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "pk": true,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "zone_id",
+              "type": "bigint",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "code",
+              "type": "varchar(40)",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "name",
+              "type": "varchar(80)",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "position",
+              "type": "integer",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "latitude",
+              "type": "double precision",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "longitude",
+              "type": "double precision",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "polygon",
+              "type": "jsonb",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "is_active",
+              "type": "boolean",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "created_at",
+              "type": "timestamptz",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "created_by",
+              "type": "bigint",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "updated_at",
+              "type": "timestamptz",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "updated_by",
+              "type": "bigint",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            }
+          ],
+          "fks": [
+            {
+              "column": "zone_id",
+              "refTable": "coverage_zones",
+              "refColumn": "id"
+            }
+          ],
+          "hasEntity": true,
+          "entity": "CoverageSectorEntity",
+          "usedBy": [
+            {
+              "service": "ministores",
+              "class": "MinistoresService",
+              "kind": "service",
+              "ops": [
+                "R"
+              ],
+              "file": "backend/ministores/src/modules/ministores/application/ministores.service.ts"
+            }
+          ]
+        },
+        {
+          "name": "mini_store_coverage_sectors",
+          "columns": [
+            {
+              "name": "store_id",
+              "type": "bigint",
+              "pk": true,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "sector_id",
+              "type": "bigint",
+              "pk": true,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "created_at",
+              "type": "timestamptz",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "created_by",
+              "type": "bigint",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "updated_at",
+              "type": "timestamptz",
+              "pk": false,
+              "nullable": false,
+              "unique": false,
+              "isEnum": false
+            },
+            {
+              "name": "updated_by",
+              "type": "bigint",
+              "pk": false,
+              "nullable": true,
+              "unique": false,
+              "isEnum": false
+            }
+          ],
+          "fks": [
+            {
+              "column": "store_id",
+              "refTable": "mini_stores",
+              "refColumn": "id"
+            },
+            {
+              "column": "sector_id",
+              "refTable": "coverage_sectors",
+              "refColumn": "id"
+            }
+          ],
+          "hasEntity": true,
+          "entity": "MiniStoreCoverageSectorEntity",
+          "usedBy": [
+            {
+              "service": "ministores",
+              "class": "MinistoresService",
+              "kind": "service",
+              "ops": [
+                "C",
+                "R",
+                "U",
+                "D"
+              ],
+              "file": "backend/ministores/src/modules/ministores/application/ministores.service.ts"
+            }
+          ]
         }
       ],
       "enums": [
@@ -4718,7 +4937,8 @@
         "1762700003000-AddStoreIdentityImages.ts",
         "1762700004000-AddProductImage.ts",
         "1762700005000-AddCoverageZones.ts",
-        "1762700006000-OneLiveStorePerSellerProfile.ts"
+        "1762700006000-OneLiveStorePerSellerProfile.ts",
+        "1762700007000-AddCoverageSectors.ts"
       ]
     },
     {
@@ -8001,6 +8221,28 @@
           "module": null,
           "doc": "",
           "methods": []
+        },
+        {
+          "id": "table:ministores.coverage_sectors",
+          "name": "coverage_sectors",
+          "kind": "table",
+          "db": "ministores",
+          "entity": "CoverageSectorEntity",
+          "file": null,
+          "module": null,
+          "doc": "",
+          "methods": []
+        },
+        {
+          "id": "table:ministores.mini_store_coverage_sectors",
+          "name": "mini_store_coverage_sectors",
+          "kind": "table",
+          "db": "ministores",
+          "entity": "MiniStoreCoverageSectorEntity",
+          "file": null,
+          "module": null,
+          "doc": "",
+          "methods": []
         }
       ],
       "edges": [
@@ -8153,6 +8395,25 @@
         {
           "from": "ministores:MinistoresService",
           "to": "table:ministores.mini_store_coverage_zones",
+          "kind": "data",
+          "ops": [
+            "C",
+            "R",
+            "U",
+            "D"
+          ]
+        },
+        {
+          "from": "ministores:MinistoresService",
+          "to": "table:ministores.coverage_sectors",
+          "kind": "data",
+          "ops": [
+            "R"
+          ]
+        },
+        {
+          "from": "ministores:MinistoresService",
+          "to": "table:ministores.mini_store_coverage_sectors",
           "kind": "data",
           "ops": [
             "C",
@@ -9174,6 +9435,15 @@
     "gateway": {
       "nodes": [
         {
+          "id": "gateway:step0",
+          "name": "0. CORS",
+          "kind": "step",
+          "doc": "CORS: SOLO si se configura CORS_ORIGINS (lista separada por comas, o un regex entre barras). Sirve para correr la app Flutter en el navegador durante el desarrollo; en producción no se define y el gateway no emite cabeceras CORS.",
+          "file": "backend/gateway/src/main.ts",
+          "module": null,
+          "methods": []
+        },
+        {
           "id": "gateway:step1",
           "name": "1. Correlation id",
           "kind": "step",
@@ -9310,6 +9580,11 @@
         }
       ],
       "edges": [
+        {
+          "from": "gateway:step0",
+          "to": "gateway:step1",
+          "kind": "next"
+        },
         {
           "from": "gateway:step1",
           "to": "gateway:step2",

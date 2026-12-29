@@ -18,6 +18,8 @@ export interface EnvConfig {
   MAX_FILES_PER_REQUEST: number;
   /** Tamaño máximo sumado de todos los adjuntos de una solicitud, en bytes. */
   MAX_REQUEST_BYTES: number;
+  /** Base interna de ministores (dueño del catálogo de condados y sectores de cobertura). */
+  MINISTORES_URL: string;
 }
 
 const MIB = 1024 * 1024;
@@ -59,5 +61,9 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
     MAX_FILE_BYTES: positiveInt(config.MAX_FILE_BYTES, 10 * MIB),
     MAX_FILES_PER_REQUEST: positiveInt(config.MAX_FILES_PER_REQUEST, 8),
     MAX_REQUEST_BYTES: positiveInt(config.MAX_REQUEST_BYTES, 25 * MIB),
+    MINISTORES_URL:
+      typeof config.MINISTORES_URL === 'string' && config.MINISTORES_URL.trim()
+        ? config.MINISTORES_URL.trim().replace(/\/+$/, '')
+        : 'http://ministores:3002',
   };
 }

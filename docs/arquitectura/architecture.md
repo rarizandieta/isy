@@ -251,6 +251,8 @@ flowchart LR
   table_ministores_audit_logs[("audit_logs")]
   table_ministores_coverage_zones[("coverage_zones")]
   table_ministores_mini_store_coverage_zones[("mini_store_coverage_zones")]
+  table_ministores_coverage_sectors[("coverage_sectors")]
+  table_ministores_mini_store_coverage_sectors[("mini_store_coverage_sectors")]
   ministores_MediaService -->|"CRU"| table_media_media_assets
   ministores_MediaService -->|"CRU"| table_media_media_asset_variants
   ministores_MediaService -.-> lib_ministores_sharp
@@ -268,6 +270,8 @@ flowchart LR
   ministores_MinistoresService -->|"CRU"| table_ministores_audit_logs
   ministores_MinistoresService -->|"R"| table_ministores_coverage_zones
   ministores_MinistoresService -->|"CRUD"| table_ministores_mini_store_coverage_zones
+  ministores_MinistoresService -->|"R"| table_ministores_coverage_sectors
+  ministores_MinistoresService -->|"CRUD"| table_ministores_mini_store_coverage_sectors
   ministores_MinistoresService --> ministores_MediaService
   ministores_AuditLogsController --> ministores_MinistoresService
   ministores_CatalogsController --> ministores_MinistoresService
@@ -366,6 +370,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
+  gateway_step0["0. CORS"]
   gateway_step1["1. Correlation id"]
   gateway_step2["2. Log mínimo del tráfico que entra por el borde."]
   gateway_step3["3. Rate limiting por IP"]
@@ -381,6 +386,7 @@ flowchart LR
   peer_ministores["ministores"]
   peer_servicios["servicios"]
   peer_shopping["shopping"]
+  gateway_step0 --> gateway_step1
   gateway_step1 --> gateway_step2
   gateway_step2 --> gateway_step3
   gateway_step3 --> gateway_createRateLimitMiddleware
@@ -680,6 +686,29 @@ erDiagram
     timestamptz updated_at
     bigint updated_by
   }
+  coverage_sectors {
+    bigint id PK
+    bigint zone_id FK
+    varchar_40_ code
+    varchar_80_ name
+    integer position
+    double_precision latitude
+    double_precision longitude
+    jsonb polygon
+    boolean is_active
+    timestamptz created_at
+    bigint created_by
+    timestamptz updated_at
+    bigint updated_by
+  }
+  mini_store_coverage_sectors {
+    bigint store_id PK
+    bigint sector_id PK
+    timestamptz created_at
+    bigint created_by
+    timestamptz updated_at
+    bigint updated_by
+  }
   store_categories ||--o{ mini_stores : "category_id"
   mini_stores ||--o{ mini_store_delivery_options : "store_id"
   mini_stores ||--o{ mini_store_payment_methods : "store_id"
@@ -691,6 +720,9 @@ erDiagram
   product_tags ||--o{ store_product_tags : "tag_id"
   mini_stores ||--o{ mini_store_coverage_zones : "store_id"
   coverage_zones ||--o{ mini_store_coverage_zones : "zone_id"
+  coverage_zones ||--o{ coverage_sectors : "zone_id"
+  mini_stores ||--o{ mini_store_coverage_sectors : "store_id"
+  coverage_sectors ||--o{ mini_store_coverage_sectors : "sector_id"
 ```
 
 ### servicios (servicios · Drizzle)

@@ -191,7 +191,15 @@ class _PageScreen extends StatelessWidget {
             title: 'Opciones de pago',
             chips: [for (final p in page.paymentMethods) (paymentIcon(p), p.label)],
           ),
-        if ((page.zone ?? '').trim().isNotEmpty)
+        // Cobertura de entrega (solo a domicilio). Si la página aún tiene el texto libre
+        // anterior y no ha elegido zonas, se muestra ese texto.
+        if (page.modes.contains(ServiceMode.atClient) && page.coverageSummary.isNotEmpty)
+          InfoPanel(
+            icon: Icons.map_outlined,
+            title: 'Zona de cobertura',
+            chips: [for (final label in page.coverageSummary) (Icons.place_outlined, label)],
+          )
+        else if ((page.zone ?? '').trim().isNotEmpty)
           InfoPanel(
             icon: Icons.map_outlined,
             title: 'Zona de cobertura',

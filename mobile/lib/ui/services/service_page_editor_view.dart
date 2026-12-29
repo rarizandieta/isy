@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/repositories/service_repository.dart';
+import '../../data/repositories/store_repository.dart';
 import '../../domain/models/service_models.dart';
+import '../shared/coverage_picker.dart';
 import '../shared/identity_images.dart';
 import 'service_page_editor_view_model.dart';
 import 'service_page_view.dart';
@@ -24,6 +26,7 @@ class ServicePageEditorView extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (ctx) => ServicePageEditorViewModel(
         ctx.read<ServiceRepository>(),
+        ctx.read<StoreRepository>(),
         existing: page,
         suggestedName: suggestedName,
       ),
@@ -48,7 +51,6 @@ class _EditorScreenState extends State<_EditorScreen> {
   final _tagline = TextEditingController();
   final _description = TextEditingController();
   final _schedule = TextEditingController();
-  final _zone = TextEditingController();
   final _customCategory = TextEditingController();
 
   String _category = _otherCategory;
@@ -59,7 +61,7 @@ class _EditorScreenState extends State<_EditorScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _tagline, _description, _schedule, _zone, _customCategory]) {
+    for (final c in [_name, _tagline, _description, _schedule, _customCategory]) {
       c.dispose();
     }
     super.dispose();
@@ -85,7 +87,6 @@ class _EditorScreenState extends State<_EditorScreen> {
       _tagline.text = d.tagline;
       _description.text = d.description;
       _schedule.text = d.schedule;
-      _zone.text = d.zone;
     }
     // Giro: uno de la lista o "Otro" + texto propio.
     final known = d.category.isNotEmpty && _categories(vm).contains(d.category);
@@ -241,17 +242,18 @@ class _EditorScreenState extends State<_EditorScreen> {
                 ),
                 onChanged: (v) => d.schedule = v,
               ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _zone,
-                inputFormatters: [LengthLimitingTextInputFormatter(120)],
-                decoration: const InputDecoration(
-                  labelText: 'Zona / cobertura (opcional)',
-                  hintText: 'Centro · atendemos a 5 km',
-                  prefixIcon: Icon(Icons.place_outlined),
+              // La cobertura solo se pide si atiende a domicilio (se desplaza hacia el cliente).
+              if (d.atClient) ...[
+                const SizedBox(height: 20),
+                const SectionLabel('Zona de cobertura'),
+                CoveragePicker(
+                  zones: vm.coverageZones,
+                  selectedZoneIds: d.coverageZoneIds,
+                  selectedSectorIds: d.coverageSectorIds,
+                  onToggleZone: vm.toggleCoverageZone,
+                  onToggleSector: vm.toggleCoverageSector,
                 ),
-                onChanged: (v) => d.zone = v,
-              ),
+              ],
               const SizedBox(height: 20),
               const SectionLabel('Pagos'),
               Wrap(

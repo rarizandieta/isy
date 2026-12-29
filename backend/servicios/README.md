@@ -111,6 +111,26 @@ pending ─quote(prov, flujo cotización)─► quoted ─accept(cliente)─► 
 Rol y estado los valida una máquina de estados (`src/domain/request-state.ts`); el cambio es un
 `UPDATE … WHERE status = <previo>` (dos acciones simultáneas: una gana, la otra recibe **409**).
 
+## Cobertura de entrega
+
+Reemplaza el texto libre `zone` (se conserva solo como dato heredado, ya no se edita desde la app).
+`POST` y `PATCH /service-pages` aceptan, igual que las Mini Tiendas:
+
+- `coverageZoneIds`: condados cubiertos **completos** (incluye los sectores que se agreguen después).
+- `coverageSectorIds`: sectores cubiertos individualmente.
+
+El catálogo (condados y sectores, con su área o punto en el mapa) lo posee **ministores**
+(`GET /catalogs/coverage-zones`); servicios solo guarda los ids y los valida/resuelve por la red interna
+(`MINISTORES_URL`, caché de 5 min). Reglas:
+
+- Solo aplica con la modalidad `at_client`: sin ella la cobertura se limpia, y la que se envíe se ignora.
+- En `PATCH`, `undefined` conserva; `[]` quita. Si llega solo una de las dos listas, la otra se conserva.
+- Si un condado está completo, sus sectores sueltos se descartan.
+- Un id que no existe en el catálogo → 400. Si ministores no responde al guardar → 503.
+- La página devuelve `coverageZones[{id,name}]` y `coverageSectors[{id,zoneId,zoneName,name}]`; si ministores
+  no responde al **leer**, vienen vacías (la página sigue funcionando). En el feed, `page.zone` pasa a ser el
+  resumen de la cobertura (o el texto heredado si no hay).
+
 ## Logo y portada de la página
 
 Mismo contrato que las Mini Tiendas: `POST` y `PATCH /service-pages` aceptan `logoImageBase64` y

@@ -10,7 +10,7 @@ import '../../core/result.dart';
 import '../../data/repositories/store_repository.dart';
 import '../../domain/models/mini_store.dart';
 import '../../domain/models/store_section.dart';
-import 'coverage_picker.dart';
+import '../shared/coverage_picker.dart';
 import 'store_editor_view_model.dart';
 import 'store_ui.dart';
 

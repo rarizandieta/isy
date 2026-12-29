@@ -69,16 +69,8 @@ class MiniStore {
 
   /// Una etiqueta por condado cubierto: "Condado Florenza (todo)" o
   /// "Condado Florenza · Venecia, Rímini". Vacío si no cubre nada.
-  List<String> get coverageSummary {
-    final bySector = <String, List<CoverageSector>>{};
-    for (final s in coverageSectors) {
-      bySector.putIfAbsent(s.zoneName ?? 'Sectores', () => []).add(s);
-    }
-    return [
-      for (final z in coverageZones) '${z.name} (todo)',
-      for (final e in bySector.entries) '${e.key} · ${e.value.map((s) => s.name).join(', ')}',
-    ];
-  }
+  List<String> get coverageSummary =>
+      buildCoverageSummary(zoneNames: coverageZones.map((z) => z.name), sectors: coverageSectors);
 
   factory MiniStore.fromJson(Map<String, dynamic> json) {
     final category = json['category'];

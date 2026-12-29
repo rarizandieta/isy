@@ -92,6 +92,8 @@ services:
       # Al arrancar, el servicio CREA la base `servicios` si no existe y aplica sus migraciones
       # (crea las tablas nuevas), así que no depende de que init.sql se haya ejecutado.
       DATABASE_URL: "postgres://isy:isy@postgres:5432/servicios"
+      # Catálogo de condados/sectores de cobertura: lo posee ministores (red interna).
+      MINISTORES_URL: "http://ministores:3002"
       # Adjuntos de las solicitudes: se guardan como BLOB en la base. Límites configurables.
       MAX_FILE_BYTES: "10485760"        # 10 MB por archivo
       MAX_FILES_PER_REQUEST: "8"

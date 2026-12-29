@@ -1,14 +1,17 @@
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   Matches,
   MaxLength,
+  Min,
   MinLength,
 } from 'class-validator';
 import { paymentMethod, serviceMode } from '../../database/schema.js';
@@ -65,6 +68,22 @@ export class CreatePageDto {
   @IsString()
   @MaxLength(120)
   zone?: string;
+
+  /** Condados cubiertos completos (ids de `GET /catalogs/coverage-zones`). Solo aplica con la modalidad `at_client`. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  coverageZoneIds?: number[];
+
+  /** Sectores cubiertos individualmente (ids de los sectores del mismo catálogo). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  coverageSectorIds?: number[];
 
   @IsOptional()
   @IsArray()
@@ -152,6 +171,21 @@ export class UpdatePageDto {
   @IsString()
   @MaxLength(120)
   zone?: string | null;
+
+  /** undefined = sin cambios; [] = quitar. Ver CreatePageDto. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  coverageZoneIds?: number[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  coverageSectorIds?: number[];
 
   @IsOptional()
   @IsArray()

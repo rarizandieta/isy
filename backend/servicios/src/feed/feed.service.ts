@@ -4,6 +4,7 @@ import { DRIZZLE } from '../database/database.constants.js';
 import type { Database } from '../database/database.module.js';
 import type { PricingModel, ServiceFlow } from '../database/schema.js';
 import { serviceOfferings, servicePages } from '../database/schema.js';
+import { CoverageCatalog } from '../catalog/coverage.service.js';
 import { imageUrl } from '../catalog/views.js';
 import { toNumber } from '../domain/pricing.js';
 
@@ -54,7 +55,10 @@ const DESCRIPTION_MAX = 280;
 
 @Injectable()
 export class FeedService {
-  constructor(@Inject(DRIZZLE) private readonly db: Database) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Database,
+    private readonly coverage: CoverageCatalog,
+  ) {}
 
   /**
    * Servicios publicados de páginas disponibles, del más reciente al más antiguo.
@@ -84,6 +88,16 @@ export class FeedService {
         .where(visible),
     ]);
 
+    // Zona de cada página: su cobertura (solo si atiende a domicilio) o, si no, el texto heredado.
+    const zoneByPage = new Map<number, string | null>();
+    for (const { p } of rows) {
+      if (zoneByPage.has(p.id)) continue;
+      const view = p.modes.includes('at_client')
+        ? await this.coverage.describe(p.coverageZoneIds, p.coverageSectorIds)
+        : null;
+      zoneByPage.set(p.id, (view && this.coverage.label(view)) ?? p.zone);
+    }
+
     return {
       items: rows.map(({ o, p }) => ({
         offeringId: o.id,
@@ -107,7 +121,7 @@ export class FeedService {
           name: p.name,
           category: p.category,
           accentColor: p.accentColor,
-          zone: p.zone,
+          zone: zoneByPage.get(p.id) ?? null,
           logoUrl: imageUrl(p.logoImageId),
           coverUrl: imageUrl(p.coverImageId),
         },

@@ -3,18 +3,24 @@ import 'package:flutter/foundation.dart';
 import '../../core/errors/error_mapper.dart';
 import '../../core/result.dart';
 import '../../data/repositories/service_repository.dart';
+import '../../data/repositories/store_repository.dart';
+import '../../domain/models/coverage_zone.dart';
 import '../../domain/models/service_models.dart';
 
 /// ViewModel del editor de página de servicios (crear / editar).
 class ServicePageEditorViewModel extends ChangeNotifier {
-  ServicePageEditorViewModel(this._repo, {this.existing, String? suggestedName})
+  ServicePageEditorViewModel(this._repo, this._coverage, {this.existing, String? suggestedName})
       : draft = existing != null
             ? PageDraft.fromPage(existing)
             : PageDraft(name: suggestedName ?? '') {
     _loadCatalog();
+    _loadCoverage();
   }
 
   final ServiceRepository _repo;
+
+  /// El catálogo de condados y sectores lo posee ministores (se lee desde su repositorio).
+  final StoreRepository _coverage;
   final ServicePage? existing;
   final PageDraft draft;
 
@@ -22,6 +28,9 @@ class ServicePageEditorViewModel extends ChangeNotifier {
 
   TemplateCatalog? _catalog;
   TemplateCatalog? get catalog => _catalog;
+
+  List<CoverageZone> _coverageZones = const [];
+  List<CoverageZone> get coverageZones => _coverageZones;
 
   bool _saving = false;
   bool get saving => _saving;
@@ -31,6 +40,35 @@ class ServicePageEditorViewModel extends ChangeNotifier {
       _catalog = value;
       notifyListeners();
     }
+  }
+
+  /// Catálogo de cobertura. Best-effort: si falla, el selector muestra su aviso.
+  Future<void> _loadCoverage() async {
+    if (await _coverage.listCoverageZones() case Ok(:final value)) {
+      _coverageZones = value;
+      notifyListeners();
+    }
+  }
+
+  /// Condado completo: sus sectores sueltos ya quedan incluidos.
+  void toggleCoverageZone(CoverageZone z) {
+    if (!draft.coverageZoneIds.remove(z.id)) {
+      draft.coverageZoneIds.add(z.id);
+      draft.coverageSectorIds.removeAll(z.sectors.map((s) => s.id));
+    }
+    notifyListeners();
+  }
+
+  void toggleCoverageSector(CoverageZone z, CoverageSector s) {
+    if (!draft.coverageSectorIds.remove(s.id)) {
+      draft.coverageSectorIds.add(s.id);
+      // Si ya marcó todos los sectores, equivale a cubrir el condado completo.
+      if (z.sectors.every((x) => draft.coverageSectorIds.contains(x.id))) {
+        draft.coverageSectorIds.removeAll(z.sectors.map((x) => x.id));
+        draft.coverageZoneIds.add(z.id);
+      }
+    }
+    notifyListeners();
   }
 
   void touch() => notifyListeners();

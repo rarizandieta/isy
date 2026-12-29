@@ -6,11 +6,13 @@ import type { Database } from '../database/database.module.js';
 import { serviceOfferings, servicePageImages, servicePages, serviceRequests } from '../database/schema.js';
 import { type DecodedImage, type PageImageKind, decodePageImage } from '../domain/images.js';
 import { CLOSED_STATUSES } from '../domain/request-state.js';
+import { CoverageCatalog } from './coverage.service.js';
 import type { CreatePageDto, UpdatePageDto } from './dto/page.dto.js';
 import { OfferingsService } from './offerings.service.js';
 import { PageAccess } from './page-access.service.js';
 import { findTemplate } from './service-templates.js';
 import { type PageStats, type PageView, toPageView } from './views.js';
+import type { ServicePage } from '../database/schema.js';
 
 const DEFAULT_ACCENT = '#EF6C00';
 
@@ -24,6 +26,7 @@ export class PagesService {
     @Inject(DRIZZLE) private readonly db: Database,
     private readonly offerings: OfferingsService,
     private readonly access: PageAccess,
+    private readonly coverage: CoverageCatalog,
   ) {}
 
   /**
@@ -50,6 +53,12 @@ export class PagesService {
     const logo = decodePageImage(dto.logoImageBase64);
     const cover = decodePageImage(dto.coverImageBase64);
 
+    // Cobertura de entrega: solo con la modalidad a domicilio; se valida contra el catálogo.
+    const modes = dto.modes ?? template?.modes ?? ['in_person'];
+    const cov = modes.includes('at_client')
+      ? await this.coverage.normalize(dto.coverageZoneIds ?? [], dto.coverageSectorIds ?? [])
+      : { zoneIds: [], sectorIds: [] };
+
     const pageId = await this.db.transaction(async (tx) => {
       const [page] = await tx
         .insert(servicePages)
@@ -64,7 +73,9 @@ export class PagesService {
           isAvailable: dto.isAvailable ?? true,
           schedule: dto.schedule || null,
           zone: dto.zone || null,
-          modes: dto.modes ?? template?.modes ?? ['in_person'],
+          coverageZoneIds: cov.zoneIds,
+          coverageSectorIds: cov.sectorIds,
+          modes,
           paymentMethods: dto.paymentMethods ?? template?.paymentMethods ?? ['cash'],
           createdBy: actor.userId,
           updatedBy: actor.userId,
@@ -91,7 +102,7 @@ export class PagesService {
   /** Detalle de una página. Los visitantes ven solo los servicios publicados; el dueño, todos. */
   async get(actor: Actor, pageId: number): Promise<PageView> {
     const page = await this.access.findActive(pageId);
-    const view = toPageView(page, actor);
+    const view = await this.withCoverage(page, toPageView(page, actor));
     view.offerings = await this.offerings.listByPage(page.id, view.isOwner);
     if (view.isOwner) view.stats = (await this.statsFor([page.id])).get(page.id);
     return view;
@@ -105,7 +116,7 @@ export class PagesService {
       .where(and(eq(servicePages.providerProfileId, actor.profileId), isNull(servicePages.deletedAt)))
       .orderBy(asc(servicePages.id));
     const stats = await this.statsFor(rows.map((r) => r.id));
-    return rows.map((r) => ({ ...toPageView(r, actor), stats: stats.get(r.id) }));
+    return Promise.all(rows.map(async (r) => ({ ...(await this.withCoverage(r, toPageView(r, actor))), stats: stats.get(r.id) })));
   }
 
   /** Páginas de un perfil de servicios (para el botón "Ver servicios" del perfil de una tienda). */
@@ -116,15 +127,15 @@ export class PagesService {
       .where(and(eq(servicePages.providerProfileId, providerProfileId), isNull(servicePages.deletedAt)))
       .orderBy(asc(servicePages.id));
     const stats = await this.statsFor(rows.map((r) => r.id));
-    return rows.map((r) => {
-      const view = toPageView(r, actor);
+    return Promise.all(rows.map(async (r) => {
+      const view = await this.withCoverage(r, toPageView(r, actor));
       const s = stats.get(r.id);
       // Los visitantes solo reciben cuántos servicios publicados hay; el resto es del dueño.
       view.stats = view.isOwner
         ? s
         : { offeringCount: s?.publishedCount ?? 0, publishedCount: s?.publishedCount ?? 0, newRequestCount: 0 };
       return view;
-    });
+    }));
   }
 
   async update(actor: Actor, pageId: number, dto: UpdatePageDto): Promise<PageView> {
@@ -133,6 +144,20 @@ export class PagesService {
     // Imágenes: undefined = sin cambios; null/'' = quitar; texto = reemplazar (se valida antes).
     const logo = dto.logoImageBase64 === undefined ? undefined : decodePageImage(dto.logoImageBase64);
     const cover = dto.coverImageBase64 === undefined ? undefined : decodePageImage(dto.coverImageBase64);
+
+    // Cobertura: sin la modalidad a domicilio no aplica y se limpia; si no, solo cambia cuando
+    // llega alguna de las dos listas (la otra se conserva) y se valida contra el catálogo.
+    const finalModes = dto.modes ?? page.modes;
+    let coveragePatch: { coverageZoneIds: number[]; coverageSectorIds: number[] } | undefined;
+    if (!finalModes.includes('at_client')) {
+      coveragePatch = { coverageZoneIds: [], coverageSectorIds: [] };
+    } else if (dto.coverageZoneIds !== undefined || dto.coverageSectorIds !== undefined) {
+      const n = await this.coverage.normalize(
+        dto.coverageZoneIds ?? page.coverageZoneIds,
+        dto.coverageSectorIds ?? page.coverageSectorIds,
+      );
+      coveragePatch = { coverageZoneIds: n.zoneIds, coverageSectorIds: n.sectorIds };
+    }
 
     await this.db.transaction(async (tx) => {
       const imagePatch: { logoImageId?: number | null; coverImageId?: number | null } = {};
@@ -157,6 +182,7 @@ export class PagesService {
           ...(dto.isAvailable !== undefined && { isAvailable: dto.isAvailable }),
           ...(dto.schedule !== undefined && { schedule: dto.schedule || null }),
           ...(dto.zone !== undefined && { zone: dto.zone || null }),
+          ...coveragePatch,
           ...(dto.modes !== undefined && { modes: dto.modes }),
           ...(dto.paymentMethods !== undefined && { paymentMethods: dto.paymentMethods }),
           ...imagePatch,
@@ -243,6 +269,12 @@ export class PagesService {
       // Sin página no hay quien muestre sus imágenes: se liberan.
       await tx.delete(servicePageImages).where(eq(servicePageImages.pageId, pageId));
     });
+  }
+
+  /** Añade a la vista los nombres de la cobertura (resueltos contra el catálogo de ministores). */
+  private async withCoverage(page: ServicePage, view: PageView): Promise<PageView> {
+    const names = await this.coverage.describe(page.coverageZoneIds, page.coverageSectorIds);
+    return { ...view, ...names };
   }
 
   /** Contadores por página en dos consultas agrupadas (no una por página). */

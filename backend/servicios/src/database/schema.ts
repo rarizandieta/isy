@@ -104,7 +104,15 @@ export const servicePages = pgTable(
     accentColor: varchar('accent_color', { length: 7 }).notNull().default('#1565C0'),
     isAvailable: boolean('is_available').notNull().default(true),
     schedule: varchar('schedule', { length: 120 }),
+    // Texto libre HEREDADO: ya no se edita desde la app (se reemplazó por la cobertura
+    // estructurada de abajo); se conserva para no perder lo que ya estaba escrito.
     zone: varchar('zone', { length: 120 }),
+    // Cobertura de entrega: ids del catálogo de ministores (`/catalogs/coverage-zones`), que es
+    // la fuente de verdad. Sin FK (otra base de datos). `coverageZoneIds` = condados cubiertos
+    // COMPLETOS (incluye los sectores que se agreguen después); `coverageSectorIds` = sectores
+    // sueltos de condados no completos. Solo aplica con la modalidad `at_client`.
+    coverageZoneIds: integer('coverage_zone_ids').array().notNull().default(sql`'{}'::integer[]`),
+    coverageSectorIds: integer('coverage_sector_ids').array().notNull().default(sql`'{}'::integer[]`),
     // Imágenes de identidad (ids de `service_page_images`). Sin FK para no crear un ciclo
     // con esa tabla; el servicio las mantiene (al reemplazar una, borra la anterior).
     logoImageId: integer('logo_image_id'),

@@ -51,6 +51,22 @@ class CoverageSector {
   }
 }
 
+/// Etiquetas de cobertura, una por condado: "Condado Florenza (todo)" para los
+/// completos y "Condado Florenza · Venecia, Rímini" para los sectores sueltos.
+List<String> buildCoverageSummary({
+  required Iterable<String> zoneNames,
+  required Iterable<CoverageSector> sectors,
+}) {
+  final bySector = <String, List<CoverageSector>>{};
+  for (final s in sectors) {
+    bySector.putIfAbsent(s.zoneName ?? 'Sectores', () => []).add(s);
+  }
+  return [
+    for (final name in zoneNames) '$name (todo)',
+    for (final e in bySector.entries) '${e.key} · ${e.value.map((s) => s.name).join(', ')}',
+  ];
+}
+
 /// Condado (catálogo fijo). El vendedor marca cuáles cubre completos o solo
 /// algunos de sus [sectors]. Las coordenadas sirven para centrar el mapa. Ids
 /// como STRING desde el backend; se normalizan a int.

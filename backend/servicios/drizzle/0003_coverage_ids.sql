@@ -1,0 +1,2 @@
+ALTER TABLE "service_pages" ADD COLUMN "coverage_zone_ids" integer[] DEFAULT '{}'::integer[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "service_pages" ADD COLUMN "coverage_sector_ids" integer[] DEFAULT '{}'::integer[] NOT NULL;

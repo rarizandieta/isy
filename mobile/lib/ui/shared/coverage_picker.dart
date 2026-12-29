@@ -78,13 +78,28 @@ class _CoveragePickerState extends State<CoveragePicker> {
     );
   }
 
-  List<LatLng> _pointsOf(CoverageSector s) =>
-      [for (final p in s.polygon) LatLng(p.lat, p.lng)];
-
   void _toggleSector(CoverageZone z, CoverageSector s) {
     final willSelect = !_covered(z, s);
     widget.onToggleSector(z, s);
-    if (willSelect && s.hasArea) _focus(_pointsOf(s));
+    if (willSelect) _focus(_pointsOf(s));
+  }
+
+  /// Vértices del sector si tiene área; si solo tiene punto, ese punto.
+  List<LatLng> _pointsOf(CoverageSector s) {
+    if (s.hasArea) return [for (final p in s.polygon) LatLng(p.lat, p.lng)];
+    if (s.latitude != null && s.longitude != null) return [LatLng(s.latitude!, s.longitude!)];
+    return const [];
+  }
+
+  /// Encuadra todo el mapa (sectores y condados) al crearse.
+  void _fitAll() {
+    final pts = <LatLng>[
+      for (final z in widget.zones) ...[
+        if (z.sectors.isEmpty) LatLng(z.latitude, z.longitude),
+        for (final s in z.sectors) ..._pointsOf(s),
+      ],
+    ];
+    _focus(pts);
   }
 
   Set<Polygon> _polygons() {
@@ -144,7 +159,13 @@ class _CoveragePickerState extends State<CoveragePicker> {
         height: 260,
         child: GoogleMap(
           initialCameraPosition: CameraPosition(target: LatLng(lat, lng), zoom: 15),
-          onMapCreated: (c) => _map = c,
+          onMapCreated: (c) {
+            _map = c;
+            // Espera al primer layout del mapa para que el encuadre tenga tamaño.
+            Future<void>.delayed(const Duration(milliseconds: 400), () {
+              if (mounted) _fitAll();
+            });
+          },
           polygons: _polygons(),
           markers: _markers(),
           myLocationButtonEnabled: false,
@@ -254,8 +275,9 @@ class _CoveragePickerState extends State<CoveragePicker> {
                   for (final s in z.sectors)
                     FilterChip(
                       label: Text(s.name),
-                      avatar: s.hasArea ? null : const Icon(Icons.layers_clear_outlined, size: 16),
-                      tooltip: s.hasArea ? null : 'Sin área dibujada en el mapa',
+                      // Sin área dibujada: en el mapa solo se marca el pin.
+                      avatar: s.hasArea ? null : const Icon(Icons.place_outlined, size: 16),
+                      tooltip: s.hasArea ? null : 'Solo se marca el punto en el mapa',
                       selected: _covered(z, s),
                       selectedColor: _kCovered.withValues(alpha: 0.22),
                       checkmarkColor: _kCovered,

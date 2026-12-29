@@ -60,7 +60,12 @@ export interface PageView {
   accentColor: string;
   isAvailable: boolean;
   schedule: string | null;
+  /** Texto libre heredado (ya no se edita); la cobertura vigente está en `coverageZones` / `coverageSectors`. */
   zone: string | null;
+  /** Condados cubiertos completos (solo con la modalidad `at_client`). */
+  coverageZones: Array<{ id: number; name: string }>;
+  /** Sectores cubiertos individualmente. */
+  coverageSectors: Array<{ id: number; zoneId: number; zoneName: string; name: string }>;
   /** URL relativa pública del logo (`/service-images/:id`) o null. */
   logoUrl: string | null;
   /** URL relativa pública de la portada o null. */
@@ -121,6 +126,9 @@ export const toPageView = (p: ServicePage, viewer: { profileId: number; userId: 
   isAvailable: p.isAvailable,
   schedule: p.schedule,
   zone: p.zone,
+  // Los nombres los resuelve PagesService contra el catálogo de ministores (ver CoverageCatalog).
+  coverageZones: [],
+  coverageSectors: [],
   logoUrl: imageUrl(p.logoImageId),
   coverUrl: imageUrl(p.coverImageId),
   modes: p.modes,
